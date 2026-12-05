@@ -33,6 +33,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | scripts/check-pool.ts | claude-code | Generated | pending | 2026-12-05 |
 | docs/BLOXCHAIN_NOTES.md | claude-code | Generated | pending | 2026-12-05 |
 | docs/DECISIONS.md (D16–D20, M0 findings), STATUS.md (M0 row) | claude-code | Assisted | pending | 2026-12-05 |
+| docs/ADDRESSES.md (six Bloxchain rows → `createx-v1.1.0`), docs/DECISIONS.md (D19 marked approved) | free-pi | Assisted | pending | 2026-12-05 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |
