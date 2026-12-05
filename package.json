@@ -8,8 +8,20 @@
   "engines": {
     "node": ">=22.15"
   },
-  "//": "Dependencies and scripts are added in M0 with exact pinned versions (TODO: pin after M0): @bloxchain/sdk, @bloxchain/contracts, viem, dotenv, typescript, tsx.",
-  "scripts": {},
-  "dependencies": {},
-  "devDependencies": {}
+  "//": "Versions pinned exactly in M0 (2026-12-05). TypeScript 6.x per @bloxchain/sdk README. Foundry deferred (owner instruction, M0).",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "check:pool": "tsx scripts/check-pool.ts"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
+    "dotenv": "18.0.10",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
 }

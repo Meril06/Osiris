@@ -29,6 +29,10 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | docs/DEMO_SCRIPT.md, docs/SETUP.md, docs/ARCHITECTURE.md, docs/THREAT_MODEL.md, docs/ENS_RECORDS.md, docs/FIRST_COMMIT.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
 | CONTRIBUTING.md, SECURITY.md, LICENSE (standard MIT text) | Claude chat | Generated | TODO(me) | 2026-12-05 |
 | .env.example, .gitignore, .gitattributes, .editorconfig, package.json, foundry.toml, evidence/LOG.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| package.json (deps + scripts), package-lock.json, tsconfig.json | claude-code | Generated | pending | 2026-12-05 |
+| scripts/check-pool.ts | claude-code | Generated | pending | 2026-12-05 |
+| docs/BLOXCHAIN_NOTES.md | claude-code | Generated | pending | 2026-12-05 |
+| docs/DECISIONS.md (D16–D20, M0 findings), STATUS.md (M0 row) | claude-code | Assisted | pending | 2026-12-05 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |
