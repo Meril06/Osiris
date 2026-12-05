@@ -1,0 +1,45 @@
+# AI usage disclosure
+
+This project was built with AI assistance, as ETHGlobal Agentic Markets requires us to disclose. Every AI output was reviewed by a human before commit.
+
+## Tools
+| Tool | Model / version | Used for |
+|---|---|---|
+| Claude chat (claude.ai) | Claude Opus 5.5 | Planning, architecture review, repo documentation and setup files |
+| Claude Code | TODO(me): model shown in the CLI | Contracts, Bloxchain SDK integration, agent logic, scripts, tests, debugging |
+| free-pi (`free-pi-cli`) | TODO(me): version / model | Boilerplate, Foundry test scaffolding, dashboard UI, docs, refactors |
+
+The agent's runtime LLM (the model the trading agent calls) is part of the product, not a development tool: TODO(me) provider/model.
+
+## Policy
+- No secrets (private keys, mnemonics, API keys, `.env`) are ever pasted into an AI session. free-pi may train on session data, so it never sees secrets.
+- A human reviews every AI change before commit.
+- After every task, the person or agent that did it adds a row below.
+
+## Conventions
+- Commit trailer: `AI-Assisted: claude-code`, `AI-Assisted: free-pi` or `AI-Assisted: claude-chat`. Hand-written commits have no trailer.
+- Optional header in AI-generated source files: `// AI-generated with <tool>, reviewed by <name> on <date>`.
+
+## File attribution
+| Path | AI tool | Generated / assisted / reviewed | Human review done | Date |
+|---|---|---|---|---|
+| CLAUDE.md, AGENTS.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| docs/PLAN.md, docs/DECISIONS.md, docs/ADDRESSES.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| README.md, AI_USAGE.md, FEEDBACK.md, SUBMISSION.md, STATUS.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| docs/DEMO_SCRIPT.md, docs/SETUP.md, docs/ARCHITECTURE.md, docs/THREAT_MODEL.md, docs/ENS_RECORDS.md, docs/FIRST_COMMIT.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| CONTRIBUTING.md, SECURITY.md, LICENSE (standard MIT text) | Claude chat | Generated | TODO(me) | 2026-12-05 |
+| .env.example, .gitignore, .gitattributes, .editorconfig, package.json, foundry.toml, evidence/LOG.md | Claude chat | Generated | TODO(me) | 2026-12-05 |
+
+## AI-generated assets
+| Asset | Tool | Notes |
+|---|---|---|
+| Demo video script (docs/DEMO_SCRIPT.md) | Claude chat | Narration recorded by a human |
+| Mermaid diagrams (README, docs) | Claude chat | |
+| Dashboard copy | TODO(me) | |
+
+## Written by hand
+| Path / item | Notes |
+|---|---|
+| ENS registration and records (on-chain, via ENS app) | Done manually by the owner |
+| Owner transactions (retire, respawn, migration approval) | Signed by the human owner |
+| TODO(me) | |

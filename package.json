@@ -1,0 +1,15 @@
+{
+  "name": "osiris",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Governed vault and ENS-published policy for an autonomous Uniswap trading agent on Sepolia",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "//": "Dependencies and scripts are added in M0 with exact pinned versions (TODO: pin after M0): @bloxchain/sdk, @bloxchain/contracts, viem, dotenv, typescript, tsx.",
+  "scripts": {},
+  "dependencies": {},
+  "devDependencies": {}
+}
