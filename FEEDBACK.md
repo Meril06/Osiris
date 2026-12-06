@@ -25,14 +25,20 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 
 10. **Gas-limit confusion.** There are two gas limits and both bit us. (a) The *signed* record `gasLimit` caps the inner call: 2M was too low for a 4-action guard batch (needed ~4M). (b) The *outer* tx gas limit must also cover the whole path: a role batch that needs ~3.3M when called directly needed ~9.7M end-to-end, so a 10M outer limit with an 8M record limit still failed inside. `estimateGas` returns the minimum gas at which the *outer* call doesn't revert, which can be a value at which the inner call fails, so "estimate × margin" is not safe. *Suggestion:* an SDK helper that returns a gas limit at which the inner status is `COMPLETED`, plus per-operation gas guidance (guard batch, role batch, swap) in the docs.
 
-| Date / time | Milestone | Note |
-|---|---|---|
 11. **One token approval costs three owner transactions.** Before a guarded vault can swap, it has to approve the router itself. `approve(address,uint256)` is not a built-in function schema, so we had to register it and whitelist WETH under it (guard batch, txId 6), give the sign and execute permissions to roles (role batch, txId 7, which needs a 15M outer gas limit), and then send the owner-signed approval itself (txId 8). The guard still can't limit the approval's spender or amount (see item 5): any whitelisted token could be approved to any address. *Suggestion:* a built-in "ERC-20 approve" schema with an optional spender allowlist and amount cap, or a documented recipe for "let the vault approve a router".
 
+**Friction found in M1 (source: `scripts/read-vault.ts`, `scripts/lib/policy.ts`)**
+
+12. **Config reads are role-gated.** `getSupportedRoles`, `getSupportedFunctions`, `getFunctionWhitelistTargets`, `getActiveRolePermissions`, `getAuthorizedWallets`, `getTransactionHistory` and `getPendingTransactions` all call `_validateAnyRole` (`BaseStateMachine.sol`), while `owner`, `getBroadcasters`, `getRecovery`, `getRole` and `hasRole` are public. A read-only auditor or dashboard has to make its `eth_call` "from" a role holder's address to see the allowlist. That works because `eth_call` needs no signature, so the gate only hides the data from naive clients and protects nothing. *Suggestion:* make the config views public (the data is on-chain anyway), or document the "call from a role holder" pattern.
+
+13. **No timestamp on execution records.** To enforce an hourly cap we needed the time of each past swap. `TxRecord` has no request or execution time, so we compute it as `releaseTime - timeLockPeriodSec` (`EngineBlox.sol:811`). That breaks if the timelock is ever changed. *Suggestion:* store `requestedAt` (and `executedAt`) in `TxRecord`, or add a per-function rolling-volume view.
+
+| Date / time | Milestone | Note |
+|---|---|---|
 | 2026-12-0_ __:__ | M0 | Filled from `docs/BLOXCHAIN_NOTES.md` / `docs/DECISIONS.md` (7 items above): stale address catalog, mint gas, two-tx retire, broadcaster dependency, no calldata/amount checks, silent reverts, 1-day timelock. |
 | 2026-12-06 | M0 spike | Items 8–10: three vault txs "succeeded" with inner FAILED and empty result data; root cause was gas at two levels (signed record limit, outer tx limit); fixed by checking inner status with `eth_simulateV1` before sending. |
 | 2026-12-06 | M0 close | Item 11: D3-A vault approval took three owner txs (register approve + whitelist WETH, role grants, approve). The allowed swap then completed first time (txId 9). |
-| 2026-12-0_ __:__ | M1 | TODO(me) |
+| 2026-12-06 | M1 | Items 12–13. The vault's config can be listed in full (`getSupportedRoles` / `getSupportedFunctions` / `getFunctionWhitelistTargets` / `getActiveRolePermissions`), which made a 13-check read-back easy. But most of those views are role-gated, and swap records carry no timestamp. Option B (no on-chain amount/recipient rule, item 5) cost us an off-chain policy module in the broadcaster. |
 | 2026-12-0_ __:__ | M5 | TODO(me) |
 | 2026-12-0_ __:__ | M6 | TODO(me) |
 
