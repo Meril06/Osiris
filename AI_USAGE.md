@@ -69,6 +69,8 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | scripts/new-keys.ts, scripts/respawn.ts, scripts/migrate.ts (M6 6.1/6.2) | claude-code | Generated | pending | 2026-12-06 |
 | scripts/lib/vault.ts (key generations, broadcasterKeyFor/agentKeyFor), agent.ts + broadcaster.ts (key by vault role), env.ts, setup-vault/read-vault (--keyset 2), retire/reschema/hold-review/incident (reader, key per vault), package.json, .env.example, docs/ADDRESSES.md, LOG + STATUS (M6) | claude-code | Assisted | pending | 2026-12-06 |
 | FEEDBACK.md (Bloxchain items 14–16, M4b + M6 rows, ENS M6 note) | claude-code | Assisted | pending | 2026-12-06 |
+| dashboard/server/api.ts (M7 read-only live data API, no keys) | claude-code | Generated | pending | 2026-12-06 |
+| dashboard/osirisdashboard (UI by teammate in AI Studio): live fetch in src/data.ts, Vite /api proxy, status types/badges, incident hash, 15 s refresh, esbuild ^0.28 | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

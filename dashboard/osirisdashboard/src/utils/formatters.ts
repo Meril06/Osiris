@@ -83,7 +83,7 @@ export function filterChronicleExecutions(
   const normalizedQuery = query.trim().toLowerCase();
   return executions.filter((item) => {
     if (filter === 'EXECUTED' && item.status !== 'EXECUTED') return false;
-    if (filter === 'BLOCKED' && item.status !== 'BLOCKED BY GUARD') return false;
+    if (filter === 'BLOCKED' && item.status === 'EXECUTED') return false; // blocked, rejected, held, cancelled, failed
     if (!normalizedQuery) return true;
     return (
       item.action.toLowerCase().includes(normalizedQuery) ||

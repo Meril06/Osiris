@@ -1,6 +1,12 @@
 export type GuardStatus = 'ACTIVE' | 'PAUSED' | 'ALERT';
 
-export type ExecutionStatus = 'EXECUTED' | 'BLOCKED BY GUARD';
+export type ExecutionStatus =
+  | 'EXECUTED'
+  | 'BLOCKED BY GUARD'
+  | 'HELD FOR REVIEW'
+  | 'CANCELLED BY OWNER'
+  | 'REJECTED BY BROADCASTER'
+  | 'FAILED';
 
 export type IncidentSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM';
 
@@ -49,6 +55,7 @@ export interface ScarabIncident {
   forensicSummary: string;
   blockedTxHash: string;
   agentAddress: string;
+  incidentHash?: string;
 }
 
 export interface DashboardData {

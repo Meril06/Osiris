@@ -516,3 +516,20 @@ after: WETH vault-01 0, vault-02 0.0098; USDC vault-01 0, vault-02 9.337192; vau
 ```
 Regression: agent + broadcaster dry-run on vault-01 still select the vault-01 keys (`key AGENT 0xcD9B…3a83C`), swap inner
 `[PENDING -> COMPLETED]`. Live txs: at the demo recording.
+
+## M7: dashboard connected to live data (2026-12-06, claude-code; read-only, no txs)
+
+Run: `npm run dashboard:api` (repo root, port 8787) and `npm run dashboard:ui` (http://localhost:3000/?view=dashboard).
+
+| Check | Result |
+|---|---|
+| `GET /api/dashboard?guard=guard.osiris.eth` | HTTP 200 in about 7 s; `vault-01.osiris.eth` → `0xc87A…468C`, status ACTIVE, block 12282813 |
+| Balances | 0.0098 WETH, 9.34 USDC, 0 ETH (USD uses the testnet QuoterV2 price) |
+| Policies | max_trade 0.001 WETH, hourly_cap 0.003 WETH (0 used), router allowlist = SwapRouter02, agent SIGN only, review hold 0 pending |
+| Chronicle | 16 vault records (txId 1–14, each with its tx link) + guard block `0x1b8a…c242` + broadcaster reject (never sent) |
+| Incidents | 1 report, incident_hash `0xaa7a…bdaa` |
+| Unknown ENS name | HTTP 404 `does not resolve to a vault address` |
+| Through the Vite proxy (:3000/api) | same data; `npm run lint` + `npm run build` in the dashboard PASS |
+
+Finding: Alchemy's free tier allows `eth_getLogs` only over 10 blocks. The chronicle uses the vault's own `getTransactionHistory` instead. Tx links come from receipts of hashes already in this log and in `runtime/processed`. Owner txs at the demo get links once they are added here (definition of done). RPC error text is never sent to the browser, because viem error messages include the RPC URL.
+

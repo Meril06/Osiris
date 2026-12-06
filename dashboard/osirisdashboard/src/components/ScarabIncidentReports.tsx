@@ -93,6 +93,13 @@ export function ScarabIncidentReports({ incidents }: ScarabIncidentReportsProps)
                 {incident.forensicSummary}
               </p>
 
+              {incident.incidentHash ? (
+                <div className="text-[10px] text-[#B4A890] break-all">
+                  <span>incident_hash (keccak256 of the report, written to the retired vault's ENS record): </span>
+                  <span className="text-[#D4AF37]">{incident.incidentHash}</span>
+                </div>
+              ) : null}
+
               <div className="pt-2.5 border-t border-[#D4AF37]/15 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between text-[11px]">
                 <div className="flex flex-wrap items-center gap-2 text-[#B4A890]">
                   <span>Proposing Agent:</span>
@@ -106,15 +113,19 @@ export function ScarabIncidentReports({ incidents }: ScarabIncidentReportsProps)
                   </a>
                 </div>
 
-                <a
-                  href={sepoliaTxUrl(incident.blockedTxHash)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#60A5FA] hover:text-[#93C5FD] underline-offset-4 hover:underline"
-                >
-                  <span>Blocked Tx: {truncateAddress(incident.blockedTxHash, 10, 6)}</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                </a>
+                {incident.blockedTxHash ? (
+                  <a
+                    href={sepoliaTxUrl(incident.blockedTxHash)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#60A5FA] hover:text-[#93C5FD] underline-offset-4 hover:underline"
+                  >
+                    <span>Blocked Tx: {truncateAddress(incident.blockedTxHash, 10, 6)}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span className="text-[#786E5C]">Blocked off-chain (never sent)</span>
+                )}
               </div>
             </article>
           ))}

@@ -80,6 +80,19 @@ export default function App() {
     }
   }, [view, data, errorMessage, activeGuardEns, loadGuard]);
 
+  // Live view: silent refresh every 15 s so holds, cancels, swaps and retire show up without a reload.
+  useEffect(() => {
+    if (view !== 'dashboard' || !data) return;
+    const id = window.setInterval(() => {
+      fetchDashboardData(activeGuardEns)
+        .then((next) => setData(next))
+        .catch(() => {
+          /* keep the last good snapshot; the next tick retries */
+        });
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [view, data, activeGuardEns]);
+
   useEffect(() => {
     const handlePopState = () => {
       const nextView = resolveInitialView(window.location.search);
@@ -168,9 +181,7 @@ export default function App() {
                   </h2>
                   <p className="text-xs text-[#DED5C3]">{errorMessage}</p>
                   <p className="text-[11px] text-[#B4A890]">
-                    Try resolving <span className="text-[#D4AF37]">guard.osiris.eth</span>,{' '}
-                    <span className="text-[#D4AF37]">paused.osiris.eth</span>, or{' '}
-                    <span className="text-[#D4AF37]">alert.osiris.eth</span>.
+                    Try resolving <span className="text-[#D4AF37]">guard.osiris.eth</span> and check that the backend is running (npm run dashboard:api).
                   </p>
                 </div>
               </div>

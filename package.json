@@ -25,6 +25,8 @@
     "attack:once": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts --send --send-guard-rejects",
     "hold:dry": "tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json && tsx agent/src/broadcaster.ts --latest",
     "hold:once": "tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json && tsx agent/src/broadcaster.ts --send --latest",
+    "dashboard:api": "tsx dashboard/server/api.ts",
+    "dashboard:ui": "npm --prefix dashboard/osirisdashboard run dev",
     "hold:list": "tsx scripts/hold-review.ts --reader 0xfbe1390B783589d2e62603d46b2E5db55a3fe154",
     "incident:report": "tsx agent/src/incident.ts --reader 0xfbe1390B783589d2e62603d46b2E5db55a3fe154",
     "keys:new": "tsx scripts/new-keys.ts",

@@ -13,6 +13,6 @@
     "forceConsistentCasingInFileNames": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["scripts/**/*.ts", "agent/**/*.ts"],
-  "exclude": ["node_modules", "dashboard"]
+  "include": ["scripts/**/*.ts", "agent/**/*.ts", "dashboard/server/**/*.ts"],
+  "exclude": ["node_modules", "dashboard/osirisdashboard"]
 }

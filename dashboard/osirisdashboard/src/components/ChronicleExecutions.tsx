@@ -1,12 +1,21 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ExternalLink, Search, ShieldBan } from 'lucide-react';
-import type { ChronicleExecution } from '../types';
+import { Ban, CheckCircle2, ExternalLink, Hourglass, Search, ShieldBan, XCircle } from 'lucide-react';
+import type { ChronicleExecution, ExecutionStatus } from '../types';
 import {
   filterChronicleExecutions,
   sepoliaTxUrl,
   truncateAddress,
   type ExecutionFilter,
 } from '../utils/formatters';
+
+const BADGE: Record<ExecutionStatus, { cls: string; Icon: typeof CheckCircle2 }> = {
+  EXECUTED: { cls: 'border-[#14B8A6]/45 bg-[#14B8A6]/10 text-[#2DD4BF]', Icon: CheckCircle2 },
+  'BLOCKED BY GUARD': { cls: 'border-red-500/50 bg-red-500/12 text-red-300', Icon: ShieldBan },
+  'REJECTED BY BROADCASTER': { cls: 'border-red-500/50 bg-red-500/12 text-red-300', Icon: Ban },
+  'HELD FOR REVIEW': { cls: 'border-amber-400/55 bg-amber-400/10 text-amber-300', Icon: Hourglass },
+  'CANCELLED BY OWNER': { cls: 'border-amber-400/40 bg-amber-400/5 text-amber-200', Icon: XCircle },
+  FAILED: { cls: 'border-[#786E5C]/60 bg-[#786E5C]/10 text-[#B4A890]', Icon: XCircle },
+};
 
 interface ChronicleExecutionsProps {
   executions: ChronicleExecution[];
@@ -26,7 +35,7 @@ export function ChronicleExecutions({ executions }: ChronicleExecutionsProps) {
     [executions],
   );
   const blockedCount = useMemo(
-    () => executions.filter((e) => e.status === 'BLOCKED BY GUARD').length,
+    () => executions.filter((e) => e.status !== 'EXECUTED').length,
     [executions],
   );
 
@@ -41,7 +50,7 @@ export function ChronicleExecutions({ executions }: ChronicleExecutionsProps) {
             Chronicle of Executions
           </h2>
           <p className="text-[11px] text-[#B4A890] mt-0.5">
-            {executions.length} recorded proposals · {executedCount} executed · {blockedCount} blocked by GuardController
+            {executions.length} recorded proposals · {executedCount} executed · {blockedCount} stopped (guard, broadcaster, review hold or failed)
           </p>
         </div>
 
@@ -82,7 +91,7 @@ export function ChronicleExecutions({ executions }: ChronicleExecutionsProps) {
                   : 'text-[#B4A890] hover:text-[#F5EFE0]'
               }`}
             >
-              Blocked ({blockedCount})
+              Stopped ({blockedCount})
             </button>
           </div>
 
@@ -147,13 +156,13 @@ export function ChronicleExecutions({ executions }: ChronicleExecutionsProps) {
               </thead>
               <tbody className="divide-y divide-[#D4AF37]/15 text-[11px]">
                 {filtered.map((tx) => {
-                  const isExecuted = tx.status === 'EXECUTED';
+                  const badge = BADGE[tx.status] ?? BADGE.FAILED;
                   return (
                     <tr key={tx.id} className="hover:bg-[#1D1914] transition-colors">
                       <td className="py-3 px-3.5 text-[#B4A890] tabular-nums whitespace-nowrap align-top">
                         <div>{tx.timestamp}</div>
                         <div className="text-[10px] text-[#786E5C] mt-0.5">
-                          Block #{tx.blockNumber}
+                          {tx.blockNumber > 0 ? `Block #${tx.blockNumber}` : tx.txHash ? 'vault record' : 'off-chain'}
                         </div>
                       </td>
                       <td className="py-3 px-3.5 align-top">
@@ -166,28 +175,25 @@ export function ChronicleExecutions({ executions }: ChronicleExecutionsProps) {
                         {tx.amountLabel}
                       </td>
                       <td className="py-3 px-3.5 whitespace-nowrap align-top">
-                        {isExecuted ? (
-                          <span className="inline-flex items-center gap-1 rounded-sm border border-[#14B8A6]/45 bg-[#14B8A6]/10 px-2 py-0.5 text-[10px] font-semibold text-[#2DD4BF]">
-                            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>EXECUTED</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-sm border border-red-500/50 bg-red-500/12 px-2 py-0.5 text-[10px] font-semibold text-red-300">
-                            <ShieldBan className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>BLOCKED BY GUARD</span>
-                          </span>
-                        )}
+                        <span className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                          <badge.Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{tx.status}</span>
+                        </span>
                       </td>
                       <td className="py-3 px-3.5 text-right tabular-nums whitespace-nowrap align-top">
-                        <a
-                          href={sepoliaTxUrl(tx.txHash)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[#60A5FA] hover:text-[#93C5FD] underline-offset-4 hover:underline"
-                        >
-                          <span>{truncateAddress(tx.txHash, 8, 6)}</span>
-                          <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
-                        </a>
+                        {tx.txHash ? (
+                          <a
+                            href={sepoliaTxUrl(tx.txHash)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#60A5FA] hover:text-[#93C5FD] underline-offset-4 hover:underline"
+                          >
+                            <span>{truncateAddress(tx.txHash, 8, 6)}</span>
+                            <ExternalLink className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="text-[#786E5C]">{tx.status === 'REJECTED BY BROADCASTER' ? 'never sent' : '—'}</span>
+                        )}
                       </td>
                     </tr>
                   );
