@@ -27,6 +27,7 @@
     "hold:once": "tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json && tsx agent/src/broadcaster.ts --send --latest",
     "dashboard:api": "tsx dashboard/server/api.ts",
     "evidence:attempts": "tsx scripts/export-attempts.ts",
+    "build:vercel-api": "esbuild dashboard/server/vercel.ts --bundle --platform=node --format=esm --target=node22 --outfile=api/dashboard.mjs --log-level=warning --banner:js=\"import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);\"",
     "dashboard:ui": "npm --prefix dashboard/osirisdashboard run dev",
     "hold:list": "tsx scripts/hold-review.ts --reader 0xfbe1390B783589d2e62603d46b2E5db55a3fe154",
     "incident:report": "tsx agent/src/incident.ts --reader 0xfbe1390B783589d2e62603d46b2E5db55a3fe154",

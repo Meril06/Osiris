@@ -167,6 +167,7 @@ Expect: `key AGENT_2` (the fresh key; the old agent key has no power anywhere), 
 npm run evidence:attempts     # copies this run's broadcaster results (no signed calldata) into evidence/attempts
 ```
 - Add all tx hashes from Part B to `evidence/LOG.md`.
+- Last: deploy the dashboard to Vercel, see `docs/DEPLOY_VERCEL.md`.
 - Tell Sridharan: the vault-02 address, the new `incident_hash`, and that `docs/incidents/`, `evidence/` changed, so he can commit.
 
 ## If something goes wrong

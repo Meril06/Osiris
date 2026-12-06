@@ -12,8 +12,9 @@
 //   - incidents: docs/incidents/*.json written by agent/src/incident.ts
 // Role-gated views are read with the vault owner's ADDRESS as eth_call sender (no signature involved).
 // Usage: npx tsx dashboard/server/api.ts   (port 8787, or DASHBOARD_API_PORT)
+// Vercel: the same handler is bundled into api/dashboard.mjs (npm run build:vercel-api), see docs/DEPLOY_VERCEL.md.
 
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeFunctionData, formatUnits, getAddress, parseAbi, parseEventLogs, type Abi, type Address, type Hex, type PublicClient } from 'viem';
@@ -349,43 +350,50 @@ async function build(guard: string) {
 
 const redact = (m: string) => m.replace(/https?:\/\/\S+/g, '<rpc>');
 const cache = new Map<string, { at: number; body: string }>();
-async function main(): Promise<void> {
-  loadEnv('check');
-  void REQUEST_AND_APPROVE_SELECTOR;
-  void erc20Abi;
-  createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
-    if (url.pathname !== '/api/dashboard') {
-      res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'not found' }));
-      return;
-    }
-    const guard = (url.searchParams.get('guard') ?? 'guard.osiris.eth').trim().toLowerCase();
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(guard)) {
-      res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid ENS name' }));
-      return;
-    }
-    const hit = cache.get(guard);
-    if (hit && Date.now() - hit.at < 8_000) {
-      res.writeHead(200, { 'content-type': 'application/json' }).end(hit.body);
-      return;
-    }
-    try {
-      const t0 = Date.now();
-      const body = JSON.stringify(await build(guard), (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
-      cache.set(guard, { at: Date.now(), body });
-      console.log(`${new Date().toISOString()} ${guard} ok ${Date.now() - t0}ms`);
-      res.writeHead(200, { 'content-type': 'application/json' }).end(body);
-    } catch (e) {
-      // Never forward raw RPC errors: viem messages contain the RPC URL (with its API key).
-      const err = e as Error & { httpStatus?: number };
-      const msg = err.httpStatus ? err.message : `chain read failed (${err.name ?? 'Error'}); see the API console`;
-      console.log(`${new Date().toISOString()} ${guard} error ${redact(String((err as { shortMessage?: string }).shortMessage ?? err.message).split('\n')[0] ?? '')}`);
-      res.writeHead(err.httpStatus ?? 502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: msg }));
-    }
-  }).listen(PORT, '127.0.0.1', () => console.log(`osiris dashboard API (read-only, no keys) on http://127.0.0.1:${PORT}/api/dashboard`));
+
+/** HTTP handler, shared by the local server (below) and the Vercel function (dashboard/server/vercel.ts). */
+export async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (url.pathname !== '/api/dashboard') {
+    res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'not found' }));
+    return;
+  }
+  const guard = (url.searchParams.get('guard') ?? 'guard.osiris.eth').trim().toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.eth$/.test(guard)) {
+    res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'invalid ENS name' }));
+    return;
+  }
+  const hit = cache.get(guard);
+  if (hit && Date.now() - hit.at < 8_000) {
+    res.writeHead(200, { 'content-type': 'application/json' }).end(hit.body);
+    return;
+  }
+  try {
+    const t0 = Date.now();
+    const body = JSON.stringify(await build(guard), (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    cache.set(guard, { at: Date.now(), body });
+    console.log(`${new Date().toISOString()} ${guard} ok ${Date.now() - t0}ms`);
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(body);
+  } catch (e) {
+    // Never forward raw RPC errors: viem messages contain the RPC URL (with its API key).
+    const err = e as Error & { httpStatus?: number };
+    const msg = err.httpStatus ? err.message : `chain read failed (${err.name ?? 'Error'}); see the API console`;
+    console.log(`${new Date().toISOString()} ${guard} error ${redact(String((err as { shortMessage?: string }).shortMessage ?? err.message).split('\n')[0] ?? '')}`);
+    res.writeHead(err.httpStatus ?? 502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: msg }));
+  }
 }
 
-main().catch((e: unknown) => {
-  console.error(`ERROR: ${(e as Error).message}`);
-  process.exit(1);
-});
+// Local server only when run directly (npm run dashboard:api), not when imported by the Vercel function.
+if ((process.argv[1] ?? '').replace(/\\/g, '/').endsWith('dashboard/server/api.ts')) {
+  try {
+    loadEnv('check');
+    void REQUEST_AND_APPROVE_SELECTOR;
+    void erc20Abi;
+    createServer((req, res) => void handle(req, res)).listen(PORT, '127.0.0.1', () =>
+      console.log(`osiris dashboard API (read-only, no keys) on http://127.0.0.1:${PORT}/api/dashboard`),
+    );
+  } catch (e) {
+    console.error(`ERROR: ${(e as Error).message}`);
+    process.exit(1);
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm --prefix dashboard/osirisdashboard install",
+  "buildCommand": "npm --prefix dashboard/osirisdashboard run build",
+  "outputDirectory": "dashboard/osirisdashboard/dist",
+  "functions": {
+    "api/dashboard.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "{evidence/**,docs/incidents/**}"
+    }
+  }
+}

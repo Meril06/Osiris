@@ -37,6 +37,9 @@ export function loadEnv(role: ProcessRole): void {
   try {
     text = readFileSync(file, 'utf8');
   } catch {
+    // Hosted read-only dashboard (Vercel): no .env file; settings come from the platform's environment variables.
+    // The private-key check above still applies, so a key set on the platform makes the process refuse to run.
+    if (process.env.VERCEL && role === 'check') return;
     throw new Error(`cannot read ${file}`);
   }
   const kept = text
