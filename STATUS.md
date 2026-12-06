@@ -1,7 +1,7 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M4b built: hold path dry-run PASS, incident report written)
-Current milestone: M4b built (live hold run pending); M5 built (runs at the demo recording); next M6 scripts, M7 dashboard (M0–M3, M4a done)
+Last updated: 2026-12-06 by claude-code (M4b exit test PASS: hold txId 14 filed on-chain and cancelled by the owner)
+Current milestone: M6 scripts next, then M7 dashboard; M5 built (runs at the demo recording) (M0–M4b done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
@@ -14,7 +14,7 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | M4a blocked tx | 1 | 11:00–12:00 | **done** except 4.3 (owner screenshot): 4.1 `agent/fixtures/poison.json`, 4.2 `agent/src/attack.ts` + broadcaster demo path (D20-A) | yes: hijacked `USDC.transfer(attacker)` reverted on-chain `NoPermission`; attacker-recipient swap rejected off-chain (D2-B); funds unchanged | [0x1b8a…c242](https://sepolia.etherscan.io/tx/0x1b8afe52bbfbc1b95bf3884ae28e24d113f90a3bff0c385ca76317bc4a58c242); `evidence/LOG.md` (M4a) |
 | M5 retire | 1 | 12:00–13:00 | **built; runs during the demo recording** (owner decision 2026-12-06: retire live on camera, in demo order). D7-B + D16-C recorded; 5.1 `scripts/retire.ts` (owner-run, 2 txs, roles first; GrantNotRevocable fixed with `REMOVE_ROLE`); 5.2 `agent/src/post-retire.ts` + `npm run retire:attempt`; `read-vault.ts --retired`. Full retire simulated from the vault: tx 1 and tx 2 succeed. vault-01 stays active until then | not yet (runs at the recording) | `evidence/LOG.md` (M5 finding) |
 | M7a dashboard v1 | 1 | 13:30–14:30 | not started | | |
-| M4b hold + events + report | 2 | per D0 | **built**: D21-A applied (3 owner txs); 4.4 taint flag (`agent.ts --news`) + broadcaster files tainted/over-cap swaps as on-chain PENDING holds (`executeWithTimeLock`, dry-run PASS); owner review `scripts/hold-review.ts` (list / cancel / approve); 4.6 `agent/src/incident.ts` (no private key; report + incident_hash written). Live hold run: owner, now or at the recording | 4.6 yes; 4.4/4.5 dry-run (live run pending) | `evidence/LOG.md` (M4b) |
+| M4b hold + events + report | 2 | per D0 | **done**: D21-A applied (3 owner txs); 4.4 taint (`agent.ts --news`) -> broadcaster files an on-chain review hold (`executeWithTimeLock`); 4.5 PENDING/CANCELLED TransactionEvents (D4); owner review `scripts/hold-review.ts`; 4.6 read-only `agent/src/incident.ts` (report + incident_hash) | yes: tainted Gemini proposal held on-chain (vault txId 14 PENDING), owner cancelled it (CANCELLED), pending none | [0xfa35…05c9](https://sepolia.etherscan.io/tx/0xfa35704ddf58bf644da3c241097b1b2eef24a34c0444b304b339b5fb702b05c9), [0x5167…d95d](https://sepolia.etherscan.io/tx/0x51673b3feb023e9a43f32ea6aa6db47259e25d10cd4a8475ca6e6cf3bdd0d95d); `evidence/LOG.md` (M4b) |
 | M6 respawn + migrate + ENS | 2 | per D0 | not started | | |
 | M7b polish, P3 items | 3 | per D0 | not started | | |
 | M8 submission | 1 | 15:00–18:00 | not started | | |

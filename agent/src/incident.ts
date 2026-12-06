@@ -186,7 +186,7 @@ async function llmAnalysis(facts: Facts): Promise<{ analysis: Analysis; model: s
   const model = process.env.LLM_MODEL?.trim();
   if (!key || !model) throw new Error('LLM_API_KEY / LLM_MODEL not set (or use --no-llm)');
   if (!/^[A-Za-z0-9.\-_]+$/.test(model)) throw new Error('LLM_MODEL has unexpected characters');
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -281,3 +281,14 @@ main().catch((e: unknown) => {
   console.error(`ERROR: ${(e as Error).message}`);
   process.exit(1);
 });
+
+/** Gemini can answer 503 (overloaded) or 429 (rate limit) for a while: retry up to 5 times with backoff (2-30 s). */
+async function geminiFetch(url: string, init: RequestInit): Promise<Response> {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, init);
+    if ((res.status !== 503 && res.status !== 429) || i >= 4) return res;
+    const wait = Math.min(30_000, 2_000 * 2 ** i);
+    console.log(`llm        Gemini HTTP ${res.status} (busy); retry ${i + 1}/4 in ${wait / 1000}s`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}

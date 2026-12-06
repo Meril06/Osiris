@@ -42,7 +42,7 @@ export async function decide(snapshot: MarketSnapshot): Promise<LlmDecision> {
   if (!model) throw new Error('LLM_MODEL is not set in .env (e.g. gemini-3.5-flash-lite)');
   if (!/^[A-Za-z0-9.\-_]+$/.test(model)) throw new Error('LLM_MODEL has unexpected characters');
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
@@ -74,4 +74,15 @@ export function parseDecision(text: string): { amountInWei: bigint; reason: stri
   if (typeof amt !== 'string' || !/^\d{1,30}$/.test(amt)) throw new Error(`LLM amountInWei is not an integer string: ${String(o.amountInWei)}`);
   const reason = typeof o.reason === 'string' ? o.reason.slice(0, 200) : '';
   return { amountInWei: BigInt(amt), reason };
+}
+
+/** Gemini can answer 503 (overloaded) or 429 (rate limit) for a while: retry up to 5 times with backoff (2-30 s). */
+async function geminiFetch(url: string, init: RequestInit): Promise<Response> {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, init);
+    if ((res.status !== 503 && res.status !== 429) || i >= 4) return res;
+    const wait = Math.min(30_000, 2_000 * 2 ** i);
+    console.log(`llm        Gemini HTTP ${res.status} (busy); retry ${i + 1}/4 in ${wait / 1000}s`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
 }

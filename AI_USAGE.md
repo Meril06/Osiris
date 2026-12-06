@@ -65,6 +65,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | scripts/hold-review.ts, agent/src/incident.ts, agent/fixtures/news-untrusted.json (M4b 4.4-4.6) | claude-code | Generated | pending | 2026-12-06 |
 | agent/src/broadcaster.ts (review-hold filing), agent.ts (--news taint), llm.ts, env.ts (incident role), bloxchain.ts, scripts/lib/vault.ts (existing-tx meta signing), package.json, LOG + STATUS (M4b), docs/incidents/2026-12-06-c87aa4.json | claude-code | Assisted | pending | 2026-12-06 |
 | scripts/lib/vault.ts (hold selectors, SWAP_ACTIONS/SWAP_GRANTS), setup-vault.ts, read-vault.ts, retire.ts (D21-A), package.json, DECISIONS (D21-A approved), LOG + STATUS | claude-code | Assisted | pending | 2026-12-06 |
+| agent/src/llm.ts + incident.ts (Gemini 503/429 retry), evidence/LOG.md + STATUS.md (M4b exit test) | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |
