@@ -56,6 +56,14 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 | 2026-12-06 | M0 | Pool check on all three tiers with QuoterV2; tier 3000 selected; allowed swap via vault completed (0.0001 WETH → 4.668596 USDC, tx `0x3f8b…6156`). The vault had to approve the router through its own guard first (Bloxchain item 11). |
 | 2026-12-06 | M3 | Gemini-driven swap via the vault: QuoterV2 quoted 4.668596 USDC for 0.0001 WETH and the swap returned exactly that (`amountOutMinimum` = quote − 1%, D14-A). The price was unchanged since the M0 swap, so the testnet pool is quiet. `exactInputSingle` used about 2.1M gas including the vault's guard overhead. Tx `0xbd7c…84db`. |
 
+### M3 (2026-12-06): agent swap through the vault
+
+- Swap ran through SwapRouter02 (`0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E`) for 0.0001 WETH, from vault-01.
+- Vault balances changed as expected: USDC from 4.668596 to 9.337192, WETH down by 0.0001.
+- The amount was checked against the QuoterV2 quote (`0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3`) before the send. Tier 3000 was chosen.
+- Tx: `0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db` (Success, block 12282122).
+
+
 ## ENS (Sepolia, ENSv2, ENSIP-25/26)
 - **What worked:** viem's default Universal Resolver (`0xeEeE…EeEe`) resolves ENSv2 names on Sepolia with no changes, including subname records that fall back to the parent's PermissionedResolver. Reading `addr` and text records live on every action (no cache) took a few RPC calls per resolution. ENSIP-26 `agent-context` was easy to publish.
 - **What didn't:** At first, empty results were ambiguous: the legacy ENSv1 registry shows nothing for an ENSv2 name, so "not set" and "wrong lookup path" look the same until you compare with an unregistered name. For ENSIP-25 on Sepolia, two live `AgentIdentity` (ERC-8004) contracts exist; only the repo README says which one is official (`0x8004A818…BD9e`).
