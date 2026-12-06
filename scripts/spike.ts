@@ -9,6 +9,10 @@
 //   verify   read back whitelist + role permissions from the vault (view functions only)
 //   allowed  agent-signed requestAndApproveExecution -> SwapRouter02.exactInputSingle (the permitted swap)
 //   blocked  agent-signed requestAndApproveExecution -> non-whitelisted target (reverts on-chain, D20-A)
+//   approve-guard  owner-signed guard batch: REGISTER_FUNCTION(approve) + ADD_TARGET_TO_WHITELIST(WETH)   (D3-A)
+//   approve-role   owner-signed role batch: OWNER_ROLE SIGN + BROADCASTER_ROLE EXECUTE on approve; AGENT none (D3-A)
+//   approve        owner-signed requestAndApproveExecution -> WETH.approve(SwapRouter02, amount)          (D3-A)
+//                  amount = vault WETH balance unless --amount <wei> (bounded allowance, not unlimited)
 //
 // Usage:
 //   npx tsx scripts/spike.ts guard                # dry-run
@@ -73,7 +77,7 @@ import guardControllerAbiJson from '@bloxchain/contracts/abi/GuardController.abi
 import runtimeRbacAbiJson from '@bloxchain/contracts/abi/RuntimeRBAC.abi.json' with { type: 'json' };
 import basicAccountAbiJson from '@bloxchain/contracts/abi/BasicAccount.abi.json' with { type: 'json' };
 
-type Stage = 'guard' | 'role' | 'verify' | 'allowed' | 'blocked';
+type Stage = 'guard' | 'role' | 'verify' | 'allowed' | 'blocked' | 'approve-guard' | 'approve-role' | 'approve';
 
 const SEPOLIA_CHAIN_ID = 11155111;
 const DEFAULT_VAULT = getAddress('0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C');
@@ -85,7 +89,11 @@ const SWAP_AMOUNT_IN = 100_000_000_000_000n; // 0.0001 WETH (cheapest viable swa
 const EXACT_INPUT_SINGLE_SIG = 'exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))';
 const EXACT_INPUT_SINGLE_SELECTOR = toFunctionSelector(EXACT_INPUT_SINGLE_SIG); // 0x04e45aaf
 
+const APPROVE_SIG = 'approve(address,uint256)';
+const APPROVE_SELECTOR = toFunctionSelector(APPROVE_SIG); // 0x095ea7b3
+
 const AGENT_ROLE = keccak256(stringToHex('AGENT'));
+const OWNER_ROLE = keccak256(stringToHex('OWNER_ROLE'));
 // NOTE: do NOT use the SDK's ROLES.* constants — they are double-encoded (bytes66) by the SDK
 // keccak helper. Compute the role hash directly from the name (EngineBlox: keccak256(bytes(name))).
 const BROADCASTER_ROLE = keccak256(stringToHex('BROADCASTER_ROLE'));
@@ -106,6 +114,7 @@ const routerAbi = parseAbi([
 const erc20Abi = parseAbi([
   'function balanceOf(address) view returns (uint256)',
   'function allowance(address owner, address spender) view returns (uint256)',
+  'function approve(address spender, uint256 amount) returns (bool)',
 ]);
 
 // ----------------------------------------------------------------------------- helpers
@@ -310,6 +319,97 @@ async function buildRole(ctx: Ctx, agentRoleExists: boolean): Promise<Hex> {
   });
 }
 
+// ---- D3-A: owner-only WETH approval for SwapRouter02, through the guard ----
+
+async function buildApproveGuard(ctx: Ctx, alreadyRegistered: boolean): Promise<Hex> {
+  const def = ctx.vault;
+  const actions = [] as { actionType: GuardConfigActionType; data: Hex }[];
+  if (!alreadyRegistered) {
+    actions.push({
+      actionType: GuardConfigActionType.REGISTER_FUNCTION,
+      data: encodeRegisterFunction(ctx.client, def, APPROVE_SIG, 'ERC20_APPROVE', [
+        TxAction.SIGN_META_REQUEST_AND_APPROVE,
+        TxAction.EXECUTE_META_REQUEST_AND_APPROVE,
+      ]),
+    });
+  }
+  // Only WETH may be the target of approve; any other token approval reverts TargetNotWhitelisted.
+  actions.push({ actionType: GuardConfigActionType.ADD_TARGET_TO_WHITELIST, data: encodeAddTargetToWhitelist(ctx.client, def, APPROVE_SELECTOR, WETH) });
+  return buildMetaTxCall(ctx, {
+    signerKey: ctx.ownerKey,
+    signerAddr: ctx.owner,
+    handlerSelector: GUARD_CONTROLLER_FUNCTION_SELECTORS.GUARD_CONFIG_BATCH_META_SELECTOR,
+    operationType: GUARD_CONTROLLER_OPERATION_TYPES.CONTROLLER_CONFIG_BATCH,
+    target: ctx.vault,
+    value: 0n,
+    recordGasLimit: 8_000_000n,
+    executionSelector: GUARD_CONTROLLER_FUNCTION_SELECTORS.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR,
+    executionParams: guardConfigBatchExecutionParams(ctx.client, def, actions),
+    abi: guardControllerAbi,
+    functionName: 'guardConfigBatchRequestAndApprove',
+  });
+}
+
+async function buildApproveRole(ctx: Ctx): Promise<Hex> {
+  const def = ctx.vault;
+  // OWNER signs approvals; BROADCASTER submits them. The AGENT role gets no approve permission (D3-A).
+  const actions = [
+    {
+      actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
+      data: encodeAddFunctionToRole(ctx.client, def, OWNER_ROLE, {
+        functionSelector: APPROVE_SELECTOR,
+        grantedActionsBitmap: createBitmapFromActions([TxAction.SIGN_META_REQUEST_AND_APPROVE]),
+      }),
+    },
+    {
+      actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
+      data: encodeAddFunctionToRole(ctx.client, def, BROADCASTER_ROLE, {
+        functionSelector: APPROVE_SELECTOR,
+        grantedActionsBitmap: createBitmapFromActions([TxAction.EXECUTE_META_REQUEST_AND_APPROVE]),
+      }),
+    },
+  ];
+  return buildMetaTxCall(ctx, {
+    signerKey: ctx.ownerKey,
+    signerAddr: ctx.owner,
+    handlerSelector: RUNTIME_RBAC_FUNCTION_SELECTORS.ROLE_CONFIG_BATCH_META_SELECTOR,
+    operationType: RUNTIME_RBAC_OPERATION_TYPES.ROLE_CONFIG_BATCH,
+    target: ctx.vault,
+    value: 0n,
+    recordGasLimit: 8_000_000n,
+    executionSelector: RUNTIME_RBAC_FUNCTION_SELECTORS.ROLE_CONFIG_BATCH_EXECUTE_SELECTOR,
+    executionParams: roleConfigBatchExecutionParams(ctx.client, def, actions),
+    abi: runtimeRbacAbi,
+    functionName: 'roleConfigBatchRequestAndApprove',
+  });
+}
+
+async function buildApproveExecution(ctx: Ctx, amount: bigint): Promise<Hex> {
+  const full = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP_ROUTER02, amount] });
+  return buildMetaTxCall(ctx, {
+    signerKey: ctx.ownerKey,
+    signerAddr: ctx.owner,
+    handlerSelector: GUARD_CONTROLLER_FUNCTION_SELECTORS.REQUEST_AND_APPROVE_EXECUTION_SELECTOR,
+    operationType: GUARD_CONTROLLER_OPERATION_TYPES.CONTROLLER_OPERATION,
+    target: WETH,
+    value: 0n,
+    recordGasLimit: 200_000n,
+    executionSelector: APPROVE_SELECTOR,
+    executionParams: `0x${full.slice(10)}` as Hex,
+    abi: guardControllerAbi,
+    functionName: 'requestAndApproveExecution',
+  });
+}
+
+async function schemaRegistered(ctx: Ctx, selector: Hex): Promise<boolean> {
+  try {
+    await ctx.client.readContract({ address: ctx.vault, abi: basicAccountAbi, functionName: 'getFunctionSchema', args: [selector], account: ctx.broadcaster });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function buildExecution(ctx: Ctx, target: Address): Promise<Hex> {
   return buildMetaTxCall(ctx, {
     signerKey: ctx.agentKey,
@@ -423,7 +523,7 @@ async function runStage(ctx: Ctx, stage: Stage, data: Hex, gas: bigint): Promise
   }
   console.log(`simulate    OK (outer call only)`);
   console.log(`estimateGas ${est} (outer only; can be below what the inner call needs)`);
-  const sendGas = stage === 'allowed' ? est * 2n : gas;
+  const sendGas = stage === 'allowed' || stage === 'approve' ? est * 2n : gas;
   const statuses = await innerStatuses(ctx, data, sendGas);
   const inner = statuses[statuses.length - 1] ?? 'NONE';
   console.log(`inner sim   gas ${sendGas}: [${statuses.join(' -> ')}]`);
@@ -515,6 +615,20 @@ async function runVerify(ctx: Ctx): Promise<void> {
     EXACT_INPUT_SINGLE_SELECTOR,
     TxAction.EXECUTE_META_REQUEST_AND_APPROVE,
   );
+
+  // D3-A: approve is owner-signed only, WETH is its only whitelisted target, the agent has no approve grant.
+  try {
+    const targets = await read<Address[]>('getFunctionWhitelistTargets', [APPROVE_SELECTOR]);
+    const list = targets.map((t) => getAddress(t));
+    console.log(`whitelist   approve WETH ${list.includes(WETH) ? 'PRESENT' : 'ABSENT'} (${list.length} target(s))`);
+  } catch (e) {
+    console.log(`whitelist   approve ${decodeErrorName(e)}`);
+  }
+  await checkPerm('OWNER approve SIGN', OWNER_ROLE, APPROVE_SELECTOR, TxAction.SIGN_META_REQUEST_AND_APPROVE);
+  await checkPerm('BROADCASTER approve EXECUTE', BROADCASTER_ROLE, APPROVE_SELECTOR, TxAction.EXECUTE_META_REQUEST_AND_APPROVE);
+  await checkPerm('AGENT approve SIGN (must be ABSENT)', AGENT_ROLE, APPROVE_SELECTOR, TxAction.SIGN_META_REQUEST_AND_APPROVE);
+  const allowance = await ctx.client.readContract({ address: WETH, abi: erc20Abi, functionName: 'allowance', args: [ctx.vault, SWAP_ROUTER02] });
+  console.log(`allowance   vault -> SwapRouter02: ${allowance} wei WETH`);
 }
 
 // ----------------------------------------------------------------------------- main
@@ -536,7 +650,7 @@ async function agentRoleExists(client: PublicClient, vault: Address, as: Address
 
 async function main(): Promise<void> {
   const stageArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
-  const stages: Stage[] = ['guard', 'role', 'verify', 'allowed', 'blocked'];
+  const stages: Stage[] = ['guard', 'role', 'verify', 'allowed', 'blocked', 'approve-guard', 'approve-role', 'approve'];
   if (!stageArg || !stages.includes(stageArg as Stage)) fail(`usage: npx tsx scripts/spike.ts <${stages.join('|')}> [--send]`);
   const stage = stageArg as Stage;
   const send = process.argv.includes('--send');
@@ -612,6 +726,24 @@ async function main(): Promise<void> {
       // Same exactInputSingle call, but to a target that is NOT whitelisted (USDC).
       await runStage(ctx, 'blocked', await buildExecution(ctx, USDC), BLOCKED_GAS);
       break;
+    case 'approve-guard': {
+      const registered = await schemaRegistered(ctx, APPROVE_SELECTOR);
+      console.log(`approve schema ${registered ? 'already registered (whitelist only)' : 'not registered (register + whitelist)'}`);
+      await runStage(ctx, 'approve-guard', await buildApproveGuard(ctx, registered), GAS_CONFIG);
+      break;
+    }
+    case 'approve-role':
+      await runStage(ctx, 'approve-role', await buildApproveRole(ctx), GAS_ROLE);
+      break;
+    case 'approve': {
+      const amtIdx = process.argv.indexOf('--amount');
+      const balance = await client.readContract({ address: WETH, abi: erc20Abi, functionName: 'balanceOf', args: [vault] });
+      const amount = amtIdx >= 0 ? BigInt(process.argv[amtIdx + 1] ?? fail('--amount needs a wei value')) : balance;
+      if (amount === 0n) fail('vault holds no WETH; fund it or pass --amount <wei>');
+      console.log(`approve     WETH.approve(SwapRouter02, ${amount} wei) signed by OWNER (vault WETH ${balance})`);
+      await runStage(ctx, 'approve', await buildApproveExecution(ctx, amount), GAS_CONFIG);
+      break;
+    }
     default:
       fail('unreachable');
   }
