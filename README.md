@@ -13,9 +13,9 @@ Trading agents usually hold their own keys. One prompt injection or one compromi
 2. Before every action the agent resolves `guard.osiris.eth` to find the active vault and reads the published policy text records.
 3. The agent can only request one call: Uniswap `SwapRouter02.exactInputSingle`. Bloxchain's GuardController rejects anything else on-chain.
 4. Proposals made right after untrusted input are tagged and routed to a review hold.
-5. A read-only assistant writes a forensic incident report.
+5. A simple deterministic function that extracts the attacker's wallet address, blocked calldata, and raw untrusted input snippet into JSON is faster, free and never hallucinates hex addresses
 6. Retire & Respawn: First, the owner revokes the agent's roles and swaps vault-01's allowlist from Uniswap to a single narrow migration path pointing only to the newly minted vault-02. Next, the owner approves the held Bloxchain migration transfer through the guard, clears vault-01's final allowlist entry so it is 100% sealed, inscribes vault-01.osiris.eth as RETIRED with the attacker's address, and repoints guard.osiris.eth to vault-02.
-7. 
+
 ENS publishes identity and policy; it does not enforce anything. Enforcement happens in Bloxchain on-chain. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Map
