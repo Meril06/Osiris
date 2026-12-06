@@ -24,6 +24,8 @@ import {
   APPROVE_SELECTOR,
   BROADCASTER_ROLE,
   EXACT_INPUT_SINGLE_SELECTOR,
+  EXECUTE_WITH_TIMELOCK_SELECTOR,
+  OWNER_ROLE,
   REQUEST_AND_APPROVE_SELECTOR,
   SWAP_ROUTER02,
   WETH,
@@ -88,6 +90,24 @@ async function main(): Promise<void> {
   const checks: Array<[string, boolean, string?]> = [];
   const check = (name: string, ok: boolean, detail?: string) => checks.push([name, ok, detail]);
 
+  if (process.argv.includes('--retired')) {
+    // M5 (D7-B): retired-vault invariants instead of the M1 config checks.
+    const ar = roleOf(s, AGENT_ROLE);
+    check('owner is OWNER', s.owner === owner, s.owner);
+    check('AGENT role removed', !ar, ar ? `${ar.wallets.length} wallet(s), ${ar.perms.length} permission(s)` : undefined);
+    check('AGENT wallet holds no role', (s.walletRoles[agent] ?? []).length === 0, (s.walletRoles[agent] ?? []).map(roleName).join(', '));
+    check('allowlist is empty', whitelisted.length === 0, whitelisted.map((f) => `${f.signature} -> ${f.targets.join(',')}`).join('; '));
+    check('exactInputSingle unregistered', !fnOf(s, EXACT_INPUT_SINGLE_SELECTOR));
+    check('no pending requests', s.pending.length === 0, s.pending.join(', '));
+    console.log('M5 retired-vault check');
+    for (const [name, ok, detail] of checks) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? `  (${detail})` : ''}`);
+    const bad = checks.filter(([, ok]) => !ok).length;
+    console.log(bad === 0 ? `\nRESULT: RETIRED (${checks.length} checks)` : `\nRESULT: NOT RETIRED (${bad} of ${checks.length} checks failed)`);
+    console.log('Read-only: no transaction was sent.');
+    if (bad) process.exit(1);
+    return;
+  }
+
   check('owner is OWNER', s.owner === owner, s.owner);
   check('BROADCASTER is a broadcaster', s.broadcasters.includes(broadcaster));
   check('AGENT is not owner / broadcaster / recovery', s.owner !== agent && !s.broadcasters.includes(agent) && s.recovery !== agent);
@@ -118,7 +138,22 @@ async function main(): Promise<void> {
   const bRole = roleOf(s, BROADCASTER_ROLE);
   check('BROADCASTER role can EXECUTE exactInputSingle', hasAction(permBitmap(bRole, EXACT_INPUT_SINGLE_SELECTOR) ?? 0, EXEC));
 
-  const swapTargets = fnOf(s, EXACT_INPUT_SINGLE_SELECTOR)?.targets ?? [];
+  // M4b D21-A: a held swap must be resolvable by the OWNER (and only the owner decides).
+  const swapFn = fnOf(s, EXACT_INPUT_SINGLE_SELECTOR);
+  check('exactInputSingle supports approve/cancel (D21-A)', swapFn?.supportedBitmap === 511, `bitmap ${swapFn?.supportedBitmap}`);
+  const ownerSwap = permBitmap(roleOf(s, OWNER_ROLE), EXACT_INPUT_SINGLE_SELECTOR) ?? 0;
+  check(
+    'OWNER can approve/cancel a held swap (D21-A)',
+    [TxAction.EXECUTE_TIME_DELAY_APPROVE, TxAction.EXECUTE_TIME_DELAY_CANCEL, TxAction.SIGN_META_APPROVE, TxAction.SIGN_META_CANCEL].every((a) => hasAction(ownerSwap, a)),
+    actionNames(ownerSwap).join('|') || 'none',
+  );
+  const bSwap = permBitmap(bRole, EXACT_INPUT_SINGLE_SELECTOR) ?? 0;
+  check(
+    'BROADCASTER can file a hold (D17-A)',
+    hasAction(bSwap, TxAction.EXECUTE_TIME_DELAY_REQUEST) && hasAction(permBitmap(bRole, EXECUTE_WITH_TIMELOCK_SELECTOR) ?? 0, TxAction.EXECUTE_TIME_DELAY_REQUEST),
+  );
+
+  const swapTargets = swapFn?.targets ?? [];
   check('exactInputSingle allowlist = [SwapRouter02] exactly', swapTargets.length === 1 && swapTargets[0] === SWAP_ROUTER02, swapTargets.join(', ') || 'none');
 
   const extra = whitelisted.filter((f) => {

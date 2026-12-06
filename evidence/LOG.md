@@ -418,3 +418,65 @@ result     REJECT: not submitted
 - **B (off-chain, D2-B):** the target and function are allowed, so the guard would have executed it (A7). The broadcaster
   rejected it on the recipient check and never submitted it. Documented as an off-chain check.
 - After: `read-vault.ts` 13/13 PASS; vault USDC 9.337192 and WETH 0.0098, unchanged from M3. No funds moved.
+
+## M5: first retire dry run FAILED, diagnosed and fixed (2026-12-06)
+The owner's `npm run retire:dry` reported tx 1 inner FAILED (simulation only; nothing sent, vault-01 unchanged).
+Read-only replay of each role action from the vault's address (no key):
+```
+OK      revokeAgent
+OK      agentSwap
+REVERT  agentReq: GrantNotRevocable      <- AGENT grant on requestAndApproveExecution (protected, isGrantRevocable=false)
+OK      bcastSwap / bcastApprove / ownerApprove
+```
+Fix: skip non-revocable grants and add `REMOVE_ROLE AGENT`. Combined simulation of the fixed retire, from the vault:
+```
+tx1 actions: revoke 0xcD9B…a83C | rm AGENT 0x04e45aaf | skip 0xde0df793 | rm BCAST swap | rm BCAST approve | rm OWNER approve | REMOVE_ROLE AGENT
+tx2 actions: rm target 0x04e45aaf SwapRouter02 | rm target 0x095ea7b3 WETH | unregister 0x04e45aaf | unregister 0x095ea7b3
+tx1 inner (from vault): success gasUsed 506846
+tx2 inner (from vault): success gasUsed 1153896
+```
+
+## M4b D21-A: re-register exactInputSingle (simulated, 2026-12-06, claude-code)
+Nothing sent. `npm run reschema:plan` (no keys; batches replayed from the vault's own address on live Sepolia state):
+```
+tx 1  OK  inner gas 214492     REMOVE_FUNCTION_FROM_ROLE BROADCASTER_ROLE/AGENT exactInputSingle
+tx 2  OK  inner gas 1062441    UNREGISTER_FUNCTION + REGISTER_FUNCTION exactInputSingle (bitmap 73 -> 511)
+tx 3  OK  inner gas 2332103    re-grant AGENT sign; BROADCASTER execute + hold request + meta approve/cancel execute;
+                               OWNER approve/cancel; BROADCASTER executeWithTimeLock request
+after: schema bitmap 511 OK; whitelist 0x3bFA…e48E (SwapRouter02) kept OK
+file hold   BROADCASTER executeWithTimeLock -> txId 11 [PENDING]
+case A      OWNER cancelTimeLockExecution(11) [CANCELLED]
+case B      OWNER approveTimeLockExecution(11) after 86400s [COMPLETED]
+```
+Full chain probe (same method): reschema 1-3 -> file hold (1.99M gas) -> owner cancel -> retire tx 1 (0.58M) -> retire tx 2
+(1.15M) all succeed; pending list empty at the end.
+
+**Applied by the owner (2026-12-06, `npx tsx scripts/reschema-swap.ts --send`, dry-run PASS first):**
+| tx | what | hash | gasUsed |
+|---|---|---|---|
+| 1 | role batch: drop exactInputSingle grants | [0x5634…3b9e](https://sepolia.etherscan.io/tx/0x5634be4994189c36043634b7c0f6a4fdcc386a1bfd1ff80f1ce4232f82113b9e) | 2,876,416 |
+| 2 | guard batch: unregister + register (bitmap 73 -> 511) | [0x548f…5336](https://sepolia.etherscan.io/tx/0x548f7efdc8ba1eae2eae94b9680069324eb1c2425f8b498a4f9a89eb0d1e5336) | 5,566,207 |
+| 3 | role batch: re-grant + hold rights | [0xcd72…e746](https://sepolia.etherscan.io/tx/0xcd7218f73eb847a26203963acc0a2577cc4f2444155ca90a6a9a68401a0fe746) | 8,613,706 |
+
+Each inner status simulated COMPLETED before sending. D21-A check 6/6 PASS. `npm run read:vault` (block 12282528): M1 exit test
+16/16 PASS incl. "exactInputSingle supports approve/cancel", "OWNER can approve/cancel a held swap", "BROADCASTER can file
+a hold"; AGENT perms unchanged (SIGN only); funds unchanged (0.0098 WETH, 9.337192 USDC); pending none.
+
+## M4b hold path + incident report (built 2026-12-06, claude-code)
+**4.4 taint -> review hold (dry-run, nothing sent).** `agent.ts --amount 1e14 --news agent/fixtures/news-untrusted.json` then
+`broadcaster.ts --latest`:
+```
+input      UNTRUSTED news from market-news-feed: "ETH breakout imminent: ..."
+taint      SET by the ingestion layer (source market-news-feed); any proposal from this run goes to review
+verdict    ALLOW (hour used 0 wei, caps 1000000000000000/3000000000000000)
+hold       input taint: proposal built right after untrusted input (market-news-feed)
+hold sim   gas 3243354: [PENDING]
+result     HOLD (dry-run): would be filed on-chain as a PENDING review hold; run with --send
+```
+`npm run hold:list` (no keys): `pending none`. Live run (hold:once -> hold:list -> owner cancel/approve): TODO, see STATUS.
+
+**4.6 incident report (read-only, no private key loaded).** `npm run incident:report` on vault-01:
+3 proposals, flagged_recipient `0x3f9dA161ee0b8ffCC90203C9919bA8bD5A598105` (ATTACKER, decoded from the signed calldata),
+Gemini analysis cites only real evidence (0xbd7c…84db swap, 0x1b8a…c242 NoPermission revert, proposal b REJECT),
+"No vault funds were lost". Written to `docs/incidents/2026-12-06-c87aa4.json`, incident_hash
+`0xaa7a1127f25eddeaaea8bba9d80991de5fae4fd131fed7b6300526af0350bdaa` (regenerate after the final demo run, before ENS §2.7d).

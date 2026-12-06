@@ -54,6 +54,12 @@ export const EXACT_INPUT_SINGLE_SELECTOR = toFunctionSelector(EXACT_INPUT_SINGLE
 export const APPROVE_SIG = 'approve(address,uint256)';
 export const APPROVE_SELECTOR = toFunctionSelector(APPROVE_SIG); // 0x095ea7b3
 export const REQUEST_AND_APPROVE_SELECTOR = GUARD_CONTROLLER_FUNCTION_SELECTORS.REQUEST_AND_APPROVE_EXECUTION_SELECTOR as Hex;
+// M4b (D17-A, D21-A): review-hold handlers, from GuardControllerDefinitions.sol (registered on vault-01, read 2026-12-06).
+export const EXECUTE_WITH_TIMELOCK_SELECTOR = toFunctionSelector('executeWithTimeLock(address,uint256,bytes4,bytes,uint256,bytes32)'); // 0xe85b3c5e
+export const CANCEL_TIMELOCK_SELECTOR = toFunctionSelector('cancelTimeLockExecution(uint256)'); // 0x97b292fa
+export const APPROVE_TIMELOCK_SELECTOR = toFunctionSelector('approveTimeLockExecution(uint256)'); // 0x805f14ab
+export const APPROVE_TIMELOCK_META_SELECTOR = '0x532abced' as Hex; // approveTimeLockExecutionWithMetaTx (read from vault-01)
+export const CANCEL_TIMELOCK_META_SELECTOR = '0x4420bbdc' as Hex; // cancelTimeLockExecutionWithMetaTx (read from vault-01)
 
 // Role hashes = keccak256(bytes(name)). The SDK's ROLES.* constants are double-encoded; do not use them.
 export const AGENT_ROLE = keccak256(stringToHex('AGENT'));
@@ -71,6 +77,48 @@ export const erc20Abi = parseAbi([
   'function allowance(address owner, address spender) view returns (uint256)',
   'function approve(address spender, uint256 amount) returns (bool)',
 ]);
+
+// D21-A: exactInputSingle supports every action, so a held swap can be approved or cancelled.
+export const SWAP_ACTIONS: number[] = [
+  TxAction.EXECUTE_TIME_DELAY_REQUEST,
+  TxAction.EXECUTE_TIME_DELAY_APPROVE,
+  TxAction.EXECUTE_TIME_DELAY_CANCEL,
+  TxAction.SIGN_META_REQUEST_AND_APPROVE,
+  TxAction.SIGN_META_APPROVE,
+  TxAction.SIGN_META_CANCEL,
+  TxAction.EXECUTE_META_REQUEST_AND_APPROVE,
+  TxAction.EXECUTE_META_APPROVE,
+  TxAction.EXECUTE_META_CANCEL,
+];
+
+export interface Grant {
+  label: string;
+  role: Hex;
+  selector: Hex;
+  actions: number[];
+}
+
+/**
+ * Swap-related grants after D21-A (setup-vault.ts for new vaults, reschema-swap.ts for vault-01).
+ * Meta-sign and meta-execute bits never share one grant (EngineBlox ConflictingMetaTxPermissions).
+ * The AGENT only signs swap requests; it can never file, approve or cancel a hold.
+ */
+export const SWAP_GRANTS: Grant[] = [
+  { label: 'AGENT exactInputSingle SIGN', role: AGENT_ROLE, selector: EXACT_INPUT_SINGLE_SELECTOR, actions: [TxAction.SIGN_META_REQUEST_AND_APPROVE] },
+  {
+    label: 'BROADCASTER exactInputSingle EXECUTE + hold request + execute approve/cancel',
+    role: BROADCASTER_ROLE,
+    selector: EXACT_INPUT_SINGLE_SELECTOR,
+    actions: [TxAction.EXECUTE_TIME_DELAY_REQUEST, TxAction.EXECUTE_META_REQUEST_AND_APPROVE, TxAction.EXECUTE_META_APPROVE, TxAction.EXECUTE_META_CANCEL],
+  },
+  {
+    label: 'OWNER exactInputSingle approve/cancel (sign + direct)',
+    role: OWNER_ROLE,
+    selector: EXACT_INPUT_SINGLE_SELECTOR,
+    actions: [TxAction.EXECUTE_TIME_DELAY_APPROVE, TxAction.EXECUTE_TIME_DELAY_CANCEL, TxAction.SIGN_META_APPROVE, TxAction.SIGN_META_CANCEL],
+  },
+  { label: 'BROADCASTER executeWithTimeLock REQUEST (files holds, D17-A)', role: BROADCASTER_ROLE, selector: EXECUTE_WITH_TIMELOCK_SELECTOR, actions: [TxAction.EXECUTE_TIME_DELAY_REQUEST] },
+];
 
 const ACTION_NAMES: Record<number, string> = Object.fromEntries(Object.entries(TxAction).map(([k, v]) => [v, k]));
 
@@ -207,6 +255,56 @@ export async function buildMetaTxCall(client: PublicClient, vault: Address, a: M
 }
 
 /**
+ * M4b (D21-A): sign a decision on an EXISTING request (a review hold) and encode the outer call the broadcaster submits.
+ * action = SIGN_META_APPROVE -> approveTimeLockExecutionWithMetaTx (no timelock wait, EngineBlox.sol:557)
+ * action = SIGN_META_CANCEL  -> cancelTimeLockExecutionWithMetaTx
+ * Same signing path as buildMetaTxCall; the unsigned meta-tx comes from the contract (createUnsignedMetaTransactionForExisting).
+ */
+export async function buildExistingMetaTxCall(
+  client: PublicClient,
+  vault: Address,
+  a: { signerKey: Hex; txId: bigint; decision: 'approve' | 'cancel'; abi: Abi },
+): Promise<Hex> {
+  const signerAddr = getAddress(privateKeyToAccount(a.signerKey).address);
+  const chainId = BigInt(await client.getChainId());
+  const protocolVersion = await resolveProtocolVersion(client, vault);
+  const deadline = (await client.getBlock()).timestamp + 3600n;
+  const approve = a.decision === 'approve';
+  const metaTxParams = MetaTransactionBuilder.createMetaTxParams(
+    vault,
+    approve ? APPROVE_TIMELOCK_META_SELECTOR : CANCEL_TIMELOCK_META_SELECTOR,
+    approve ? TxAction.SIGN_META_APPROVE : TxAction.SIGN_META_CANCEL,
+    deadline,
+    0n,
+    signerAddr,
+    chainId,
+  );
+  const signer = new MetaTransactionSigner(client, undefined, vault, sepolia, protocolVersion);
+  const unsigned = await signer.createUnsignedMetaTransactionForExisting(a.txId, metaTxParams);
+  const signature = await privateKeyToAccount(a.signerKey).signTypedData({
+    domain: { ...META_TX_DOMAIN, version: protocolVersion, chainId: Number(chainId), verifyingContract: vault },
+    primaryType: 'MetaTransaction',
+    types: META_TX_TYPES,
+    message: buildTypedDataMessage(unsigned),
+  } as never);
+  const signed: MetaTransaction = { ...unsigned, signature };
+  return encodeFunctionData({
+    abi: a.abi,
+    functionName: approve ? 'approveTimeLockExecutionWithMetaTx' : 'cancelTimeLockExecutionWithMetaTx',
+    args: [signed as unknown as never],
+  });
+}
+
+/** TransactionEvent statuses + txIds from a list of logs (receipt or simulation). */
+export function txEvents(logs: readonly unknown[]): Array<{ txId: bigint; status: string }> {
+  const events = parseEventLogs({ abi: ENGINE_BLOX_EVENTS_ABI as unknown as Abi, logs: logs as never, strict: false }) as unknown as Array<{
+    eventName: string;
+    args: Record<string, unknown>;
+  }>;
+  return events.filter((e) => e.eventName === 'TransactionEvent').map((e) => ({ txId: BigInt(e.args.txId as bigint), status: txStatusName(Number(e.args.status)) }));
+}
+
+/**
  * Inner EngineBlox statuses for a call at an exact outer gas limit (eth_simulateV1).
  * A mined tx is not a successful one: an inner out-of-gas does not revert the outer tx.
  */
@@ -236,6 +334,7 @@ export interface FunctionInfo {
   signature: string;
   operationName: string;
   supportedBitmap: number;
+  isGrantRevocable: boolean;
   targets: Address[];
 }
 
@@ -284,7 +383,7 @@ export async function readSnapshot(client: PublicClient, vault: Address, reader:
 
   const functions: FunctionInfo[] = [];
   for (const selector of await read<Hex[]>('getSupportedFunctions')) {
-    const s = await read<{ functionSignature: string; operationName: string; supportedActionsBitmap: number }>('getFunctionSchema', [selector]);
+    const s = await read<{ functionSignature: string; operationName: string; supportedActionsBitmap: number; isGrantRevocable: boolean }>('getFunctionSchema', [selector]);
     let targets: Address[] = [];
     try {
       targets = (await read<Address[]>('getFunctionWhitelistTargets', [selector])).map((a) => getAddress(a));
@@ -296,6 +395,7 @@ export async function readSnapshot(client: PublicClient, vault: Address, reader:
       signature: s.functionSignature,
       operationName: s.operationName,
       supportedBitmap: Number(s.supportedActionsBitmap),
+      isGrantRevocable: s.isGrantRevocable,
       targets,
     });
   }

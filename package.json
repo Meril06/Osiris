@@ -22,7 +22,15 @@
     "agent:dry": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --latest",
     "agent:once": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --send --latest",
     "attack:dry": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts",
-    "attack:once": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts --send --send-guard-rejects"
+    "attack:once": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts --send --send-guard-rejects",
+    "hold:dry": "tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json && tsx agent/src/broadcaster.ts --latest",
+    "hold:once": "tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json && tsx agent/src/broadcaster.ts --send --latest",
+    "hold:list": "tsx scripts/hold-review.ts --broadcaster 0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4",
+    "incident:report": "tsx agent/src/incident.ts --broadcaster 0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4",
+    "reschema:plan": "tsx scripts/reschema-swap.ts --plan-only --vault 0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C --broadcaster 0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4",
+    "reschema:dry": "tsx scripts/reschema-swap.ts",
+    "retire:dry": "tsx scripts/retire.ts",
+    "retire:attempt": "tsx agent/src/post-retire.ts && tsx agent/src/broadcaster.ts --send --send-guard-rejects --latest"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

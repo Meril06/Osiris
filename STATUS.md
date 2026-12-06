@@ -1,7 +1,7 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M4a exit test PASS: injected USDC.transfer reverted on-chain NoPermission, tx 0x1b8a…c242)
-Current milestone: M5 next (P1); M4b is P2 (M0–M3, M4a done)
+Last updated: 2026-12-06 by claude-code (M4b built: hold path dry-run PASS, incident report written)
+Current milestone: M4b built (live hold run pending); M5 built (runs at the demo recording); next M6 scripts, M7 dashboard (M0–M3, M4a done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
@@ -12,9 +12,9 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | M2 ENS | 1 | 02:05–03:35 | **done** except 2.6 (P3) and 2.7 (owner FEEDBACK note): owner set the records (2.1–2.3); 2.4 `agent/src/ens.ts` + `ens:check`; 2.5 findings (D10 supported, D11 registry found, D12 not supported; D10/D11 decisions open) | yes: `ens:check` PASS, no mismatch warnings | `evidence/LOG.md` (M2); ENS tx hashes TODO(me) |
 | M3 agent swap | 1 | 09:00–11:00 | **done** except 3.5 (dashboard scaffold, free-pi) and 3.6 (owner screenshots + FEEDBACK): 3.1–3.4 built; Gemini (`gemini-4-hydrogen`) decided, AGENT signed, broadcaster ALLOW, swap mined | yes: vault txId 10 COMPLETED, vault USDC 4.668596 → 9.337192 | [0xbd7c…84db](https://sepolia.etherscan.io/tx/0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db); `evidence/LOG.md` (M3) |
 | M4a blocked tx | 1 | 11:00–12:00 | **done** except 4.3 (owner screenshot): 4.1 `agent/fixtures/poison.json`, 4.2 `agent/src/attack.ts` + broadcaster demo path (D20-A) | yes: hijacked `USDC.transfer(attacker)` reverted on-chain `NoPermission`; attacker-recipient swap rejected off-chain (D2-B); funds unchanged | [0x1b8a…c242](https://sepolia.etherscan.io/tx/0x1b8afe52bbfbc1b95bf3884ae28e24d113f90a3bff0c385ca76317bc4a58c242); `evidence/LOG.md` (M4a) |
-| M5 retire | 1 | 12:00–13:00 | not started | | |
+| M5 retire | 1 | 12:00–13:00 | **built; runs during the demo recording** (owner decision 2026-12-06: retire live on camera, in demo order). D7-B + D16-C recorded; 5.1 `scripts/retire.ts` (owner-run, 2 txs, roles first; GrantNotRevocable fixed with `REMOVE_ROLE`); 5.2 `agent/src/post-retire.ts` + `npm run retire:attempt`; `read-vault.ts --retired`. Full retire simulated from the vault: tx 1 and tx 2 succeed. vault-01 stays active until then | not yet (runs at the recording) | `evidence/LOG.md` (M5 finding) |
 | M7a dashboard v1 | 1 | 13:30–14:30 | not started | | |
-| M4b hold + events + report | 2 | per D0 | not started | | |
+| M4b hold + events + report | 2 | per D0 | **built**: D21-A applied (3 owner txs); 4.4 taint flag (`agent.ts --news`) + broadcaster files tainted/over-cap swaps as on-chain PENDING holds (`executeWithTimeLock`, dry-run PASS); owner review `scripts/hold-review.ts` (list / cancel / approve); 4.6 `agent/src/incident.ts` (no private key; report + incident_hash written). Live hold run: owner, now or at the recording | 4.6 yes; 4.4/4.5 dry-run (live run pending) | `evidence/LOG.md` (M4b) |
 | M6 respawn + migrate + ENS | 2 | per D0 | not started | | |
 | M7b polish, P3 items | 3 | per D0 | not started | | |
 | M8 submission | 1 | 15:00–18:00 | not started | | |
@@ -50,4 +50,8 @@ D0–D14 plus D16–D20 in `docs/DECISIONS.md`.
 - D18: option A approved 2026-12-06 by owner (vault-01 = spike account).
 - D17: option A approved 2026-12-06 by owner (broadcaster files holds; built in M4b).
 - D20: option A approved 2026-12-06 by owner (M4a injection hits a non-allowlisted target → on-chain revert).
-- D16: recommended option only, not yet approved. D10, D11, D14: open (see M2/M3).
+- D7: option B approved 2026-12-06 by owner (retire = one owner script, two txs, roles first; changes §2.7a wording).
+- D16: option C approved for M5 (owner's retire script submits with the broadcaster key); A possible later.
+- D6: option A approved 2026-12-06 by owner (owner-only temporary `transfer` allowlist for the M6 migration, then cleared).
+- D10, D11, D14: open (see M2/M3).
+- D21: option A approved 2026-12-06 by owner (re-register exactInputSingle with approve/cancel actions; `scripts/reschema-swap.ts`). A held `exactInputSingle` request can never be approved or cancelled on vault-01 (schema supports actions 0, 3, 6 only). Options A/B/C in `docs/DECISIONS.md`.

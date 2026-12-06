@@ -57,6 +57,14 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | FEEDBACK.md (Bloxchain M3 row, Uniswap M3 row, ENS section + M2 row), docs/DECISIONS.md (D17-A, D20-A recorded) | claude-code | Assisted | pending | 2026-12-06 |
 | agent/fixtures/poison.json, agent/src/attack.ts (M4a attack demo) | claude-code | Generated | pending | 2026-12-06 |
 | agent/src/broadcaster.ts (D20-A guard-reject demo path), agent/src/env.ts (attack role), agent/src/bloxchain.ts (proposal kind), package.json, FEEDBACK.md (M4a row), evidence/LOG.md + STATUS.md (M4a) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/retire.ts, agent/src/post-retire.ts (M5 retire + post-retire attempt) | claude-code | Generated | pending | 2026-12-06 |
+| scripts/read-vault.ts (--retired), agent/src/broadcaster.ts (revoked-signer demo path), agent/src/env.ts (owner role), package.json, docs/DECISIONS.md (D7-B, D16-C), STATUS.md (M5) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/retire.ts + scripts/lib/vault.ts (GrantNotRevocable fix: REMOVE_ROLE), post-retire/broadcaster/read-vault (deleted-role handling), DECISIONS/LOG/FEEDBACK (M5 finding) | claude-code | Assisted | pending | 2026-12-06 |
+| docs/DECISIONS.md (M4b finding D21), STATUS.md (M5 deferred, M4b blocked on D21) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/reschema-swap.ts (D21-A, owner-run) | claude-code | Generated | pending | 2026-12-06 |
+| scripts/hold-review.ts, agent/src/incident.ts, agent/fixtures/news-untrusted.json (M4b 4.4-4.6) | claude-code | Generated | pending | 2026-12-06 |
+| agent/src/broadcaster.ts (review-hold filing), agent.ts (--news taint), llm.ts, env.ts (incident role), bloxchain.ts, scripts/lib/vault.ts (existing-tx meta signing), package.json, LOG + STATUS (M4b), docs/incidents/2026-12-06-c87aa4.json | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/lib/vault.ts (hold selectors, SWAP_ACTIONS/SWAP_GRANTS), setup-vault.ts, read-vault.ts, retire.ts (D21-A), package.json, DECISIONS (D21-A approved), LOG + STATUS | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

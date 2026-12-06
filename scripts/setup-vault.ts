@@ -11,7 +11,9 @@
 // a mismatching entry is reported and the script stops.
 //
 // NOT here (need owner decisions first, docs/DECISIONS.md): mint (vault-01 exists, D18-A; vault-02 is M6),
-// 1.6 D1/D2 caps and recipient checks, D16 second broadcaster, D17 hold filing.
+// 1.6 D1/D2 caps and recipient checks, D16 second broadcaster.
+// M4b D21-A: exactInputSingle is registered with every action and the hold grants (SWAP_GRANTS) are added, so a new
+// vault (vault-02) supports the review hold from the start. vault-01 was changed with scripts/reschema-swap.ts.
 //
 // Default is DRY-RUN. `--send` submits; it refuses unless eth_simulateV1 shows the inner status COMPLETED.
 // Usage:
@@ -53,6 +55,8 @@ import {
   GAS_ROLE,
   OWNER_ROLE,
   REQUEST_AND_APPROVE_SELECTOR,
+  SWAP_ACTIONS,
+  SWAP_GRANTS,
   SWAP_ROUTER02,
   WETH,
   buildMetaTxCall,
@@ -69,6 +73,7 @@ import {
   sepoliaClient,
   vaultArg,
   walletAddress,
+  type Grant,
   type VaultSnapshot,
 } from './lib/vault.js';
 import type { Abi } from 'viem';
@@ -106,13 +111,10 @@ function planGuard(env: Env, s: VaultSnapshot): Step | undefined {
   if (!swap) {
     actions.push({
       actionType: GuardConfigActionType.REGISTER_FUNCTION,
-      data: encodeRegisterFunction(c, env.vault, EXACT_INPUT_SINGLE_SIG, 'EXACT_INPUT_SINGLE', [
-        TxAction.EXECUTE_TIME_DELAY_REQUEST,
-        SIGN,
-        EXEC,
-      ]),
+      // D21-A: all actions, so a held swap can be approved or cancelled.
+      data: encodeRegisterFunction(c, env.vault, EXACT_INPUT_SINGLE_SIG, 'EXACT_INPUT_SINGLE', SWAP_ACTIONS as never),
     });
-    names.push('REGISTER_FUNCTION exactInputSingle');
+    names.push('REGISTER_FUNCTION exactInputSingle (all actions, D21-A)');
   }
   if (!swap?.targets.includes(SWAP_ROUTER02)) {
     actions.push({ actionType: GuardConfigActionType.ADD_TARGET_TO_WHITELIST, data: encodeAddTargetToWhitelist(c, env.vault, EXACT_INPUT_SINGLE_SELECTOR, SWAP_ROUTER02) });
@@ -163,24 +165,25 @@ function planRole(env: Env, s: VaultSnapshot): Step | undefined {
     actions.push({ actionType: RoleConfigActionType.ADD_WALLET, data: encodeAddWallet(c, env.vault, AGENT_ROLE, env.agent) });
     names.push('ADD_WALLET AGENT <- agent');
   }
-  const grants: Array<[string, Hex, ReturnType<typeof roleOf>, Hex, number]> = [
-    ['AGENT exactInputSingle SIGN', AGENT_ROLE, agentRole, EXACT_INPUT_SINGLE_SELECTOR, SIGN],
-    ['AGENT requestAndApproveExecution SIGN', AGENT_ROLE, agentRole, REQUEST_AND_APPROVE_SELECTOR, SIGN],
-    ['BROADCASTER exactInputSingle EXECUTE', BROADCASTER_ROLE, roleOf(s, BROADCASTER_ROLE), EXACT_INPUT_SINGLE_SELECTOR, EXEC],
-    ['OWNER approve SIGN', OWNER_ROLE, roleOf(s, OWNER_ROLE), APPROVE_SELECTOR, SIGN],
-    ['BROADCASTER approve EXECUTE', BROADCASTER_ROLE, roleOf(s, BROADCASTER_ROLE), APPROVE_SELECTOR, EXEC],
+  // D21-A: swap grants (incl. hold file/approve/cancel) come from SWAP_GRANTS in lib/vault.ts.
+  const grants: Grant[] = [
+    ...SWAP_GRANTS,
+    { label: 'AGENT requestAndApproveExecution SIGN', role: AGENT_ROLE, selector: REQUEST_AND_APPROVE_SELECTOR, actions: [SIGN] },
+    { label: 'OWNER approve SIGN', role: OWNER_ROLE, selector: APPROVE_SELECTOR, actions: [SIGN] },
+    { label: 'BROADCASTER approve EXECUTE', role: BROADCASTER_ROLE, selector: APPROVE_SELECTOR, actions: [EXEC] },
   ];
-  for (const [label, hash, role, selector, action] of grants) {
+  for (const { label, role: hash, selector, actions: acts } of grants) {
+    const role = hash === AGENT_ROLE ? agentRole : roleOf(s, hash);
     const have = permBitmap(role, selector);
-    const want = 1 << action;
+    const want = createBitmapFromActions(acts as never);
     if (have === undefined) {
       actions.push({
         actionType: RoleConfigActionType.ADD_FUNCTION_TO_ROLE,
-        data: encodeAddFunctionToRole(c, env.vault, hash, { functionSelector: selector, grantedActionsBitmap: createBitmapFromActions([action as never]) }),
+        data: encodeAddFunctionToRole(c, env.vault, hash, { functionSelector: selector, grantedActionsBitmap: want }),
       });
       names.push(`ADD_FUNCTION_TO_ROLE ${label}`);
     } else if (have !== want) {
-      fail(`${label}: existing permission bitmap ${have}, expected ${want}. Not changing it here; report to the owner.`);
+      fail(`${label}: existing permission bitmap ${have}, expected ${want}. Not changing it here (vault-01: run scripts/reschema-swap.ts, D21-A).`);
     }
   }
   if (actions.length === 0) return undefined;
