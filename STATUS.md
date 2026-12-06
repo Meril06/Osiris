@@ -36,6 +36,7 @@ Checkpoints: CP-A 00:35 · CP-B 03:35 · CP-C 11:00 · CP-D 14:30 · CP-E 16:30
 | 0.9 | Evidence log and FEEDBACK notes | not started | Waits for 0.8 transaction hashes |
 
 ## Blockers
+- 0.8 **broadcaster mismatch ruled out (2026-12-06):** `read-vault.ts` shows `getBroadcasters()` = `0x0c04…cfb4`, which is the BROADCASTER wallet (MATCH). The 1.5M-gas revert is gas starvation (empty revert data): simulation succeeds at 10M/30M with `estimateGas` ≈ 5,624,264 (guard) / 4,617,803 (role). See `evidence/LOG.md` (0.8) and `scripts/simulate-guard-batch.ts`. No tx sent.
 - 0.8: the guard batch reverts at `_validateBroadcaster`. Confirm whether vault-01's broadcaster matches the `BROADCASTER_PRIVATE_KEY` wallet by running `scripts/read-vault.ts`.
 - 0.8: if the broadcaster does not match, vault-01 cannot accept batches from this wallet. Changing it or minting a replacement vault costs about 0.08–0.38 ETH in gas per mint, so decide before running anything. Needs a decision recorded in `docs/DECISIONS.md` first.
 - `docs/ADDRESSES.md`: rows for SwapRouter02, WETH, USDC, and vault-01 must be confirmed on Etherscan before the table is treated as verified.

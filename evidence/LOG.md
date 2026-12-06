@@ -90,3 +90,43 @@ Pools (quote: 0.001 WETH -> USDC):
 
 RESULT: 3 fee tier(s) with in-range liquidity. Pick the tier with the best quote/reserves (D13).
 ```
+## 0.8: vault-01 role check (2026-12-06)
+
+Read-only role check on vault-01 to test the "broadcaster mismatch" hypothesis for the
+guard-batch revert (`0xfc19b794…a3a0b9b`, Fail, empty data, 1,455,230 / 1,500,000 gas).
+Command: `npx tsx scripts/read-vault.ts 0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C`
+
+```
+Vault:        0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C
+Network:      Sepolia (11155111), block 12280946
+
+Vault state:
+  owner():                0xfbe1390B783589d2e62603d46b2E5db55a3fe154
+  getBroadcasters():
+                          0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4
+  getRecovery():          0xfbe1390B783589d2e62603d46b2E5db55a3fe154
+  getTimeLockPeriodSec(): 86400 seconds (~1.00 days)
+
+My wallets vs vault roles:
+  OWNER       0xfbe1390B783589d2e62603d46b2E5db55a3fe154  is owner? yes  in broadcaster list? no   -> MATCH
+  BROADCASTER 0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4  is owner? no   in broadcaster list? yes  -> MATCH
+  AGENT       0xcD9B7303C1949c85aC97423499a985736B63a83C  is owner? no   in broadcaster list? no   -> MATCH
+```
+
+**Conclusion:** the BROADCASTER wallet is a vault broadcaster. The broadcaster-mismatch
+hypothesis is ruled out. Follow-up simulation (`scripts/simulate-guard-batch.ts`, no tx sent):
+the guard batch returns empty revert data (OOG) at gas 1,500,000 and succeeds at 10,000,000
+and 30,000,000; `estimateGas` = 5,624,264. The original 1.5M limit was too low.
+
+```
+BATCH guard register=0x04e45aaf target=0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E
+  gas   1,500,000 -> empty
+  gas  10,000,000 -> OK
+  gas  30,000,000 -> OK
+  estimateGas       -> 5624264
+BATCH role  CREATE_ROLE(AGENT)+ADD_WALLET+ADD_FUNCTION_TO_ROLE
+  gas   1,500,000 -> empty
+  gas  10,000,000 -> OK
+  gas  30,000,000 -> OK
+  estimateGas       -> 4617803
+```

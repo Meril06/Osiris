@@ -44,6 +44,7 @@ Evidence and file:line references are in `docs/BLOXCHAIN_NOTES.md`. These findin
 - The batch call reaches `_validateBroadcaster(msg.sender)` first (`BaseStateMachine.sol:965`). The likely cause is that vault-01 was minted with a different broadcaster, or the broadcaster role check is failing. This is not yet confirmed.
 - Next step: run `scripts/read-vault.ts` to compare `getBroadcasters()` with the broadcaster wallet. Do not rerun the spike until the result is known. A rerun uses new signatures and gas.
 - A fix that changes the broadcaster on vault-01, or mints a replacement vault, is a new decision. It needs owner approval and must be recorded here before it runs.
+- **UPDATE 2026-12-06: broadcaster-mismatch hypothesis ruled out.** `scripts/read-vault.ts` shows `getBroadcasters()` = `0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4` = the BROADCASTER wallet (MATCH). `scripts/simulate-guard-batch.ts` (no tx) reverts with empty data (OOG) at gas 1,500,000 and succeeds at 10,000,000/30,000,000; `estimateGas` = 5,624,264. The original revert was gas starvation, not a broadcaster or permission mismatch. See `evidence/LOG.md` (0.8).
 
 ## Approved architecture changes
 | Date | What changed | Why | Approved by |
