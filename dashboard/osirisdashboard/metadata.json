@@ -1,0 +1,6 @@
+{
+  "name": "OSIRIS — Autonomous Treasury Guard",
+  "description": "Live treasury governance dashboard monitoring ENS-resolved vaults, GuardController Ma'at policies, execution chronicles, and forensic incident reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
