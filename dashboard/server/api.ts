@@ -42,6 +42,9 @@ import {
 import { completedSwaps, usedInWindow } from '../../scripts/lib/policy.js';
 
 const ROOT = process.cwd();
+// Broadcaster results: this machine's runtime/processed (git-ignored) + the committed, stripped copy in
+// evidence/attempts (no signed calldata; `npm run evidence:attempts`), so a fresh clone still shows past attempts.
+const ATTEMPT_DIRS = [join(ROOT, 'runtime', 'processed'), join(ROOT, 'evidence', 'attempts')];
 const PORT = Number(process.env.DASHBOARD_API_PORT ?? 8787);
 const routerAbi = parseAbi([
   'struct P { address tokenIn; address tokenOut; uint24 fee; address recipient; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }',
@@ -77,8 +80,7 @@ function knownHashes(): Hex[] {
   const texts: string[] = [];
   const log = join(ROOT, 'evidence', 'LOG.md');
   if (existsSync(log)) texts.push(readFileSync(log, 'utf8'));
-  const dir = join(ROOT, 'runtime', 'processed');
-  if (existsSync(dir)) for (const f of readdirSync(dir).filter((x) => x.endsWith('.result.json'))) texts.push(readFileSync(join(dir, f), 'utf8'));
+  for (const dir of ATTEMPT_DIRS) if (existsSync(dir)) for (const f of readdirSync(dir).filter((x) => x.endsWith('.result.json'))) texts.push(readFileSync(join(dir, f), 'utf8'));
   return [...new Set(texts.join('\n').match(/0x[0-9a-fA-F]{64}/g) ?? [])].map((h) => h.toLowerCase() as Hex);
 }
 async function txHashesById(c: PublicClient, vault: Address): Promise<Map<bigint, { hash: Hex; block: bigint }>> {
@@ -179,9 +181,11 @@ async function chronicle(c: PublicClient, vault: Address, reader: Address) {
   }
 
   // Attempts that never became a vault record: guard reverts (on-chain) and broadcaster rejects (off-chain).
-  const dir = join(ROOT, 'runtime', 'processed');
-  if (existsSync(dir)) {
+  const seen = new Set<string>();
+  for (const dir of ATTEMPT_DIRS.filter((d) => existsSync(d))) {
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.result.json'))) {
+      if (seen.has(f)) continue;
+      seen.add(f);
       try {
         const res = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Record<string, unknown>;
         const prop = JSON.parse(readFileSync(join(dir, f.replace('.result.json', '.json')), 'utf8')) as Proposal;

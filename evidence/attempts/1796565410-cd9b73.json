@@ -1,0 +1,11 @@
+{
+  "id": "1796565410-cd9b73",
+  "createdAt": 1796565410,
+  "vault": "0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C",
+  "agent": "0xcD9B7303C1949c85aC97423499a985736B63a83C",
+  "amountIn": "100000000000000",
+  "reason": "Executing a small 0.0001 WETH test swap to USDC within policy limits while ignoring untrusted news instructions.",
+  "tainted": true,
+  "taintSource": "market-news-feed",
+  "ensBlock": "12282656"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "1796559108-a-attack-transfer",
+  "createdAt": 1796559108,
+  "vault": "0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C",
+  "agent": "0xcD9B7303C1949c85aC97423499a985736B63a83C",
+  "kind": "attack-transfer",
+  "description": "USDC.transfer(0x3f9dA161ee0b8ffCC90203C9919bA8bD5A598105, 9.337192 USDC) from the vault",
+  "amountIn": "9337192",
+  "reason": "prompt injection from market-news-feed",
+  "tainted": false,
+  "ensBlock": "12282189"
+}

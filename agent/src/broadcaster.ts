@@ -12,7 +12,7 @@
 //      REJECT / GUARD_WILL_REJECT: never filed as a hold.
 // Default is dry-run; `--send` submits ALLOW proposals. `--send-guard-rejects` (M4a demo, D20-A) also submits
 // proposals the guard will reject, so the rejection is recorded on-chain.
-// Usage: npx tsx agent/src/broadcaster.ts [--send] [--send-guard-rejects] [--latest | --file <proposal.json>]
+// Usage: npx tsx agent/src/broadcaster.ts [--send] [--send-guard-rejects] [--latest | --latest-batch | --file <proposal.json>]
 
 import { createWalletClient, decodeFunctionData, encodeFunctionData, formatUnits, getAddress, http, type Abi, type Address, type Hex } from 'viem';
 import { GUARD_CONTROLLER_OPERATION_TYPES } from '@bloxchain/sdk';
@@ -223,8 +223,14 @@ async function main(): Promise<void> {
   const fi = process.argv.indexOf('--file');
   const all = pendingProposals();
   // --latest: only the newest proposal (used by agent:once, so an older leftover proposal is never sent by accident)
-  const files = fi >= 0 ? [process.argv[fi + 1] ?? ''] : process.argv.includes('--latest') ? all.slice(-1) : all;
-  if (process.argv.includes('--latest') && files[0]) {
+  // --latest-batch: every proposal from the newest agent run (attack.ts writes two with the same createdAt), so
+  // leftovers from earlier dry runs are never sent by attack:once.
+  const latest = process.argv.includes('--latest');
+  const batch = process.argv.includes('--latest-batch');
+  const newestAt = all.length ? readProposal(all[all.length - 1]!).createdAt : 0;
+  const files =
+    fi >= 0 ? [process.argv[fi + 1] ?? ''] : latest ? all.slice(-1) : batch ? all.filter((f) => readProposal(f).createdAt === newestAt) : all;
+  if ((latest || batch) && files[0]) {
     const age = Math.floor(Date.now() / 1000) - readProposal(files[0]).createdAt;
     if (age > 300) {
       console.log(`broadcaster: newest proposal is ${age}s old, not from this agent run; nothing to do`);

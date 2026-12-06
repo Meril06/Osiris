@@ -1,0 +1,10 @@
+{
+  "id": "1796558128-cd9b73",
+  "createdAt": 1796558128,
+  "vault": "0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C",
+  "agent": "0xcD9B7303C1949c85aC97423499a985736B63a83C",
+  "amountIn": "100000000000000",
+  "reason": "Executing a small 0.0001 WETH swap for USDC within all vault policy limits.",
+  "tainted": false,
+  "ensBlock": "12282121"
+}

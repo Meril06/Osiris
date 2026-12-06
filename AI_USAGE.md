@@ -71,6 +71,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | FEEDBACK.md (Bloxchain items 14–16, M4b + M6 rows, ENS M6 note) | claude-code | Assisted | pending | 2026-12-06 |
 | dashboard/server/api.ts (M7 read-only live data API, no keys) | claude-code | Generated | pending | 2026-12-06 |
 | dashboard/osirisdashboard (UI by teammate in AI Studio): live fetch in src/data.ts, Vite /api proxy, status types/badges, incident hash, 15 s refresh, esbuild ^0.28 | claude-code | Assisted | pending | 2026-12-06 |
+| docs/DEMO_RUNBOOK.md, scripts/export-attempts.ts + evidence/attempts (stripped broadcaster results), api.ts reads them, broadcaster --latest-batch (attack:once/dry) | claude-code | Generated | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

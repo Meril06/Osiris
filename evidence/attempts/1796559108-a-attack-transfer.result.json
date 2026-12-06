@@ -1,0 +1,9 @@
+{
+  "at": "2026-12-06T12:11:56.557Z",
+  "mode": "send",
+  "verdict": "GUARD_REJECTED_ONCHAIN",
+  "tx": "0x1b8afe52bbfbc1b95bf3884ae28e24d113f90a3bff0c385ca76317bc4a58c242",
+  "receipt": "reverted",
+  "revert": "NoPermission",
+  "proposalId": "1796559108-a-attack-transfer"
+}

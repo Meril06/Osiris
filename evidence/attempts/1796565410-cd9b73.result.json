@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-06T13:56:58.224Z",
+  "mode": "send",
+  "verdict": "HELD_ONCHAIN",
+  "tx": "0xfa35704ddf58bf644da3c241097b1b2eef24a34c0444b304b339b5fb702b05c9",
+  "receipt": "success",
+  "why": "input taint: proposal built right after untrusted input (market-news-feed)",
+  "holdTxId": "14",
+  "proposalId": "1796565410-cd9b73"
+}
