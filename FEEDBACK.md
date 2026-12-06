@@ -27,21 +27,24 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 
 | Date / time | Milestone | Note |
 |---|---|---|
+11. **One token approval costs three owner transactions.** Before a guarded vault can swap, it has to approve the router itself. `approve(address,uint256)` is not a built-in function schema, so we had to register it and whitelist WETH under it (guard batch, txId 6), give the sign and execute permissions to roles (role batch, txId 7, which needs a 15M outer gas limit), and then send the owner-signed approval itself (txId 8). The guard still can't limit the approval's spender or amount (see item 5): any whitelisted token could be approved to any address. *Suggestion:* a built-in "ERC-20 approve" schema with an optional spender allowlist and amount cap, or a documented recipe for "let the vault approve a router".
+
 | 2026-12-0_ __:__ | M0 | Filled from `docs/BLOXCHAIN_NOTES.md` / `docs/DECISIONS.md` (7 items above): stale address catalog, mint gas, two-tx retire, broadcaster dependency, no calldata/amount checks, silent reverts, 1-day timelock. |
 | 2026-12-06 | M0 spike | Items 8–10: three vault txs "succeeded" with inner FAILED and empty result data; root cause was gas at two levels (signed record limit, outer tx limit); fixed by checking inner status with `eth_simulateV1` before sending. |
+| 2026-12-06 | M0 close | Item 11: D3-A vault approval took three owner txs (register approve + whitelist WETH, role grants, approve). The allowed swap then completed first time (txId 9). |
 | 2026-12-0_ __:__ | M1 | TODO(me) |
 | 2026-12-0_ __:__ | M5 | TODO(me) |
 | 2026-12-0_ __:__ | M6 | TODO(me) |
 
 ## Uniswap (SwapRouter02 on Sepolia)
-- **What worked:** TODO(me)
-- **What didn't:** TODO(me) — e.g. testnet liquidity, finding Sepolia addresses
-- **Doc gaps:** TODO(me)
-- **Suggestions:** TODO(me)
+- **What worked:** The Sepolia WETH/USDC pools had liquidity on all three fee tiers (500/3000/10000), and QuoterV2 gave usable quotes for choosing a tier (3000 gave the most USDC, D13-A). `exactInputSingle` through SwapRouter02 worked first time once the vault had WETH and an allowance: 0.0001 WETH → 4.668596 USDC (vault txId 9).
+- **What didn't:** Calling the router from a smart-contract vault means the vault must approve the router itself; an EOA can't do that for it. This depends on the vault's guard more than on Uniswap, but it isn't obvious from the router docs.
+- **Doc gaps:** The Sepolia addresses (SwapRouter02, QuoterV2, WETH, USDC) are hard to find in one place, and some are still marked VERIFY in `docs/ADDRESSES.md`. Testnet pool prices are far from mainnet, so quotes can't be sanity-checked against real prices. TODO(me): add anything you noticed.
+- **Suggestions:** One per-network page listing the periphery addresses and the canonical test tokens, and a short "swapping from a smart-contract wallet" note covering the approval step.
 
 | Date / time | Milestone | Note |
 |---|---|---|
-| 2026-12-0_ __:__ | M0 | TODO(me) |
+| 2026-12-06 | M0 | Pool check on all three tiers with QuoterV2; tier 3000 selected; allowed swap via vault completed (0.0001 WETH → 4.668596 USDC, tx `0x3f8b…6156`). The vault had to approve the router through its own guard first (Bloxchain item 11). |
 | 2026-12-0_ __:__ | M3 | TODO(me) |
 
 ## ENS (Sepolia, ENSv2, ENSIP-25/26)
