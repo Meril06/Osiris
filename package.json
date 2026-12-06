@@ -20,7 +20,9 @@
     "broadcaster:dry": "tsx agent/src/broadcaster.ts",
     "broadcaster:send": "tsx agent/src/broadcaster.ts --send",
     "agent:dry": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --latest",
-    "agent:once": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --send --latest"
+    "agent:once": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --send --latest",
+    "attack:dry": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts",
+    "attack:once": "tsx agent/src/attack.ts && tsx agent/src/broadcaster.ts --send --send-guard-rejects"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

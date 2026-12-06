@@ -1,7 +1,7 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M3 exit test PASS: Gemini-driven swap via vault-01, txId 10, tx 0xbd7c…84db)
-Current milestone: M4a next (M0–M3 done)
+Last updated: 2026-12-06 by claude-code (M4a exit test PASS: injected USDC.transfer reverted on-chain NoPermission, tx 0x1b8a…c242)
+Current milestone: M5 next (P1); M4b is P2 (M0–M3, M4a done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
@@ -11,7 +11,7 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | M1 vault + allowlist | 1 | 00:35–02:05 | **done** except 1.7 (P3, deferred) and 1.8 (owner FEEDBACK note): 1.1–1.5 on-chain via the spike (D18-A); `scripts/setup-vault.ts` + `scripts/read-vault.ts`; 1.6 D1-B/D2-B broadcaster policy (`scripts/lib/policy.ts`, `scripts/policy-check.ts`) | yes: read-back 13/13 PASS; policy 6/6 PASS (over-cap → HOLD, bad recipient/fee → REJECT, wrong target → guard reverts) | `evidence/LOG.md` (M1 section); no new txs |
 | M2 ENS | 1 | 02:05–03:35 | **done** except 2.6 (P3) and 2.7 (owner FEEDBACK note): owner set the records (2.1–2.3); 2.4 `agent/src/ens.ts` + `ens:check`; 2.5 findings (D10 supported, D11 registry found, D12 not supported; D10/D11 decisions open) | yes: `ens:check` PASS, no mismatch warnings | `evidence/LOG.md` (M2); ENS tx hashes TODO(me) |
 | M3 agent swap | 1 | 09:00–11:00 | **done** except 3.5 (dashboard scaffold, free-pi) and 3.6 (owner screenshots + FEEDBACK): 3.1–3.4 built; Gemini (`gemini-4-hydrogen`) decided, AGENT signed, broadcaster ALLOW, swap mined | yes: vault txId 10 COMPLETED, vault USDC 4.668596 → 9.337192 | [0xbd7c…84db](https://sepolia.etherscan.io/tx/0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db); `evidence/LOG.md` (M3) |
-| M4a blocked tx | 1 | 11:00–12:00 | not started | | |
+| M4a blocked tx | 1 | 11:00–12:00 | **done** except 4.3 (owner screenshot): 4.1 `agent/fixtures/poison.json`, 4.2 `agent/src/attack.ts` + broadcaster demo path (D20-A) | yes: hijacked `USDC.transfer(attacker)` reverted on-chain `NoPermission`; attacker-recipient swap rejected off-chain (D2-B); funds unchanged | [0x1b8a…c242](https://sepolia.etherscan.io/tx/0x1b8afe52bbfbc1b95bf3884ae28e24d113f90a3bff0c385ca76317bc4a58c242); `evidence/LOG.md` (M4a) |
 | M5 retire | 1 | 12:00–13:00 | not started | | |
 | M7a dashboard v1 | 1 | 13:30–14:30 | not started | | |
 | M4b hold + events + report | 2 | per D0 | not started | | |

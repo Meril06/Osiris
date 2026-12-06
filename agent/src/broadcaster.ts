@@ -6,7 +6,9 @@
 //   3. D1-B/D2-B policy (scripts/lib/policy.ts) with the stricter of ENS and POLICY_* caps (mismatch is printed)
 //   4. ALLOW only: simulate with logs (eth_simulateV1), send only if the inner status is COMPLETED
 //      HOLD: not submitted (filing a hold needs D17 + M4b). REJECT / GUARD_WILL_REJECT: not submitted.
-// Default is dry-run; `--send` submits. Usage: npx tsx agent/src/broadcaster.ts [--send] [--latest | --file <proposal.json>]
+// Default is dry-run; `--send` submits ALLOW proposals. `--send-guard-rejects` (M4a demo, D20-A) also submits
+// proposals the guard will reject, so the rejection is recorded on-chain.
+// Usage: npx tsx agent/src/broadcaster.ts [--send] [--send-guard-rejects] [--latest | --file <proposal.json>]
 
 import { createWalletClient, formatUnits, getAddress, http, type Address } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -32,7 +34,7 @@ import { completedSwaps, evaluateProposal, policyFromEnv, usedInWindow } from '.
 
 const MAX_AGE_S = 50 * 60; // signed meta-tx deadline is ~60 min after signing
 
-async function handle(file: string, send: boolean): Promise<void> {
+async function handle(file: string, send: boolean, sendGuardRejects: boolean): Promise<void> {
   const prop: Proposal = readProposal(file);
   const client = await sepoliaClient();
   const key = readKey('BROADCASTER') ?? (() => { throw new Error('BROADCASTER_PRIVATE_KEY not set'); })();
@@ -44,7 +46,8 @@ async function handle(file: string, send: boolean): Promise<void> {
     if (send) archiveProposal(file, prop, result); // dry-run leaves the proposal in the outbox
   };
 
-  console.log(`proposal   ${prop.id} from ${prop.agent} (${prop.source}${prop.model ? `, ${prop.model}` : ''}): ${formatUnits(BigInt(prop.amountIn), 18)} WETH; "${prop.reason}"`);
+  const what = prop.description ?? `swap ${formatUnits(BigInt(prop.amountIn), 18)} WETH`;
+  console.log(`proposal   ${prop.id} from ${prop.agent} (${prop.kind ?? 'swap'}, ${prop.source}${prop.model ? `, ${prop.model}` : ''}): ${what}; "${prop.reason}"`);
   const age = Math.floor(Date.now() / 1000) - prop.createdAt;
   if (age > MAX_AGE_S) return finish('EXPIRED', { note: `signed ${age}s ago; meta-tx deadline is near or past` });
 
@@ -77,6 +80,7 @@ async function handle(file: string, send: boolean): Promise<void> {
   for (const c of ev.checks.filter((x) => !x.ok)) console.log(`failed     [${c.kind}] ${c.name}: ${c.detail}`);
   console.log(`verdict    ${ev.verdict} (hour used ${used} wei, caps ${policy.maxTradeWei}/${policy.hourlyCapWei})`);
   if (ev.verdict === 'HOLD') return finish('HOLD', { note: 'not submitted; on-chain hold filing needs D17 + M4b' });
+  if (ev.verdict === 'GUARD_WILL_REJECT') return guardReject(client, key, broadcaster, ensPolicy.vault, prop, send && sendGuardRejects, finish);
   if (ev.verdict !== 'ALLOW') return finish(ev.verdict, { note: 'not submitted' });
 
   // 4. Simulate the exact tx; send only if the inner execution completes.
@@ -104,9 +108,48 @@ async function handle(file: string, send: boolean): Promise<void> {
   if (!ok) process.exitCode = 1;
 }
 
+// D20-A (M4a demo): a proposal whose target/function is not on the allowlist. Normally it is never submitted.
+// With --send-guard-rejects it is submitted with fixed gas (no pre-simulation, which would fail) so the vault's
+// GuardController reverts it ON-CHAIN: the reverted tx is the on-chain record of the blocked attempt (D4).
+const GUARD_REJECT_GAS = 1_000_000n;
+async function guardReject(
+  client: Awaited<ReturnType<typeof sepoliaClient>>,
+  key: `0x${string}`,
+  broadcaster: Address,
+  vault: Address,
+  prop: Proposal,
+  submit: boolean,
+  finish: (verdict: string, extra?: Record<string, unknown>) => void,
+): Promise<void> {
+  let simulated = 'did NOT revert';
+  try {
+    await client.call({ account: broadcaster, to: vault, data: prop.outerData, gas: GUARD_REJECT_GAS });
+  } catch (e) {
+    simulated = `reverts ${errorName(e)}`;
+  }
+  console.log(`guard sim  ${simulated}`);
+  if (!submit) return finish('GUARD_WILL_REJECT', { note: 'not submitted (demo: --send --send-guard-rejects submits it so the guard reverts it on-chain)', simulated });
+  if (!simulated.startsWith('reverts')) return finish('GUARD_WILL_REJECT', { note: 'simulation did not revert; refusing to submit', simulated });
+  const wallet = createWalletClient({ account: privateKeyToAccount(key), chain: sepolia, transport: http(rpcUrl()) });
+  const hash = await wallet.sendTransaction({ to: vault, data: prop.outerData, gas: GUARD_REJECT_GAS });
+  const receipt = await client.waitForTransactionReceipt({ hash });
+  let reason = 'unknown';
+  try {
+    await client.call({ account: broadcaster, to: vault, data: prop.outerData, blockNumber: receipt.blockNumber - 1n });
+  } catch (e) {
+    reason = errorName(e);
+  }
+  console.log(`tx         ${hash}`);
+  console.log(`link       https://sepolia.etherscan.io/tx/${hash}`);
+  console.log(`receipt    ${receipt.status}, gasUsed ${receipt.gasUsed}, revert ${reason}`);
+  finish(receipt.status === 'reverted' ? 'GUARD_REJECTED_ONCHAIN' : 'UNEXPECTED_SUCCESS', { tx: hash, receipt: receipt.status, revert: reason });
+  if (receipt.status !== 'reverted') process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   loadEnv('broadcaster');
   const send = process.argv.includes('--send');
+  const sendGuardRejects = process.argv.includes('--send-guard-rejects');
   const fi = process.argv.indexOf('--file');
   const all = pendingProposals();
   // --latest: only the newest proposal (used by agent:once, so an older leftover proposal is never sent by accident)
@@ -124,7 +167,7 @@ async function main(): Promise<void> {
   }
   for (const f of files) {
     try {
-      await handle(f, send);
+      await handle(f, send, sendGuardRejects);
     } catch (e) {
       console.error(`ERROR ${f}: ${errorName(e) !== 'empty' ? errorName(e) : (e as Error).message}`);
       process.exitCode = 1;

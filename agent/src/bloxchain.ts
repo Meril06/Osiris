@@ -46,6 +46,8 @@ export interface Proposal {
   reason: string;
   ensBlock: string;
   tainted: boolean; // D5: set by the ingestion layer for untrusted input; market data from chain is untainted
+  kind?: 'swap' | 'attack-transfer' | 'attack-recipient'; // attack-* only from the M4a demo harness
+  description?: string;
   outerData: Hex;
 }
 

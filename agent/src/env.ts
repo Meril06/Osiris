@@ -9,11 +9,13 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 
-export type ProcessRole = 'agent' | 'broadcaster' | 'check';
+export type ProcessRole = 'agent' | 'attack' | 'broadcaster' | 'check';
 
 const COMMON = ['SEPOLIA_RPC_URL', 'RPC_URL', 'ENS_GUARD_NAME', 'ENS_PARENT_NAME', 'CHAIN_ID'];
 const ALLOWED: Record<ProcessRole, string[]> = {
   agent: [...COMMON, 'AGENT_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS'],
+  // M4a demo harness: the agent's allowlist plus the attacker address used by the poisoned fixture.
+  attack: [...COMMON, 'AGENT_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS', 'ATTACKER_ADDRESS'],
   broadcaster: [...COMMON, 'BROADCASTER_PRIVATE_KEY', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
   check: [...COMMON, 'BROADCASTER_ADDRESS', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
 };
