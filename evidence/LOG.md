@@ -241,3 +241,90 @@ Balances after (read-only): vault WETH 0.0099, vault USDC 4.668596, router allow
 
 **M0 exit test passed:** one allowed (txId 9, `0x3f8b…6156`) and one rejected (`0xb22e…4d48`, `TargetNotWhitelisted`)
 Bloxchain tx on Sepolia.
+
+## M1: vault-01 config read-back (2026-12-06)
+
+No new transactions. Under D18-A (still pending formal approval) vault-01 is the spike account, so tasks
+1.1 (mint `0xe501…9d96`), 1.2 (AGENT role, txId 5), 1.3 (allowlist, txId 2), 1.4 (approval, D3-A txIds 6–8)
+and 1.5 (owner funding) are already on-chain. `scripts/setup-vault.ts` (dry-run) finds nothing missing:
+
+```
+setup-vault (dry-run)  vault 0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C
+Nothing to do: vault config already matches M1. Run scripts/read-vault.ts for the exit test.
+```
+
+`npx tsx scripts/read-vault.ts` (read-only, block 12281769), abridged; the OWNER_ROLE, BROADCASTER_ROLE and
+RECOVERY_ROLE system permissions are omitted here:
+```
+owner       0xfbe1390B783589d2e62603d46b2E5db55a3fe154  [OWNER]
+broadcaster 0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4  [BROADCASTER]
+recovery    0xfbe1390B783589d2e62603d46b2E5db55a3fe154  [OWNER]
+timelock    86400 s (1.00 days)
+pending     none
+  AGENT  (1/3 wallets)
+    wallet  0xcD9B7303C1949c85aC97423499a985736B63a83C  [AGENT]
+    perm    exactInputSingle                 SIGN_META_REQUEST_AND_APPROVE
+    perm    requestAndApproveExecution       SIGN_META_REQUEST_AND_APPROVE
+Allowlist  (32 registered functions, 2 with targets)
+  0x04e45aaf exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))
+    -> 0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E
+  0x095ea7b3 approve(address,uint256)
+    -> 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14
+Funds
+  vault WETH  0.0099
+  vault USDC  4.668596
+  allowance   0.0099 WETH (vault -> SwapRouter02)
+M1 exit test
+  PASS  owner is OWNER
+  PASS  BROADCASTER is a broadcaster
+  PASS  AGENT is not owner / broadcaster / recovery
+  PASS  AGENT wallet holds only the AGENT role
+  PASS  AGENT role exists
+  PASS  AGENT role holds the AGENT wallet only
+  PASS  AGENT perms = SIGN on exactInputSingle + requestAndApproveExecution only
+  PASS  AGENT has no approve permission (D3-A)
+  PASS  BROADCASTER role can EXECUTE exactInputSingle
+  PASS  exactInputSingle allowlist = [SwapRouter02] exactly
+  PASS  no other allowlist entries (approve -> WETH only, D3-A)
+  PASS  WETH allowance vault -> SwapRouter02 > 0 (1.4)
+  PASS  vault WETH > 0 (1.5)
+RESULT: PASS (13 checks)
+```
+Note: the plan's exit test says "an allowlist with exactly one target". With D3-A there are two whitelist
+entries: one per function. `exactInputSingle` has exactly one target (SwapRouter02), and `approve` has only
+WETH, which only the owner can sign.
+Still open for M1: 1.6 (D1/D2 decision), 1.7 (P3), 1.8 (owner FEEDBACK note).
+
+## M1 1.6: broadcaster policy check, D1-B + D2-B (2026-12-06)
+
+No transactions. `npx tsx scripts/policy-check.ts` signs six test proposals as the agent and checks each with
+the broadcaster policy (`scripts/lib/policy.ts`). Nothing is sent; ALLOW and guard cases are simulated on Sepolia.
+Policy values: defaults (max_trade 0.001 WETH, hourly_cap 0.003 WETH); `POLICY_*` not yet set in `.env`.
+```
+history     1 completed swap(s) on record; 100000000000000 wei in the last hour
+            txId 9 amountIn 100000000000000 requested 2026-12-06T10:14:24.000Z
+PASS  normal swap 0.0001 WETH to the vault          verdict ALLOW   on-chain sim: [PENDING -> COMPLETED]
+PASS  over max_trade (max_trade + 1 wei)            verdict HOLD    amountIn <= max_trade (D1): 1000000000000001 vs 1000000000000000
+PASS  over hourly_cap (injected usage)              verdict HOLD    2900000000000001 used + 100000000000000 vs 3000000000000000
+PASS  recipient = attacker                          verdict REJECT  recipient is the vault (D2): 0x3f9dA161…8105
+PASS  fee tier 500 instead of 3000                  verdict REJECT  fee tier is 3000: 500
+PASS  target = USDC (not on the allowlist)          verdict GUARD_WILL_REJECT  on-chain sim: reverts TargetNotWhitelisted
+RESULT: PASS (6 cases)
+```
+(Output condensed to one line per case.) The check is off-chain (D1-B/D2-B). A HOLD is not yet filed on-chain:
+that needs D17 and M4b. **M1 exit test passed** (read-back 13/13, policy 6/6).
+
+## M2: ENS read path and 2.5 findings (2026-12-06)
+
+No transactions. `npm run ens:check` (read-only, block 12281855), before the owner's ENS writes (2.1–2.3):
+```
+guard.osiris.eth  (Sepolia, block 12281855, read live, no cache)
+  ETH address     (not set)
+  max_trade       (not set)
+  ...
+RESULT: FAIL (vault address or max_trade not resolvable yet)
+```
+The empty result was checked: the Universal Resolver returns resolver `0x20df…Cc41` (ENSv2 PermissionedResolver proxy,
+implementation `0x115e…2b2C`) for `osiris.eth` and no resolver for an unregistered name, so the read path works and
+the records are simply not set. ERC-8004 IdentityRegistry `0x8004A818…BD9e` has code on Sepolia (`AgentIdentity`/`AGENT`).
+The M2 exit test is re-run after the owner completes 2.1–2.3.

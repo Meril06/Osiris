@@ -11,7 +11,11 @@
   "//": "Versions pinned exactly in M0 (2026-12-05). TypeScript 6.x per @bloxchain/sdk README. Foundry deferred (owner instruction, M0).",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check:pool": "tsx scripts/check-pool.ts"
+    "check:pool": "tsx scripts/check-pool.ts",
+    "read:vault": "tsx scripts/read-vault.ts",
+    "setup:vault": "tsx scripts/setup-vault.ts",
+    "policy:check": "tsx scripts/policy-check.ts",
+    "ens:check": "tsx agent/src/ens-check.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

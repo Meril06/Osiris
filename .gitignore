@@ -12,6 +12,8 @@ out/
 cache/
 broadcast/
 lib/
+# TypeScript helpers shared by scripts (not Foundry libs)
+!scripts/lib/
 
 # Node
 node_modules/

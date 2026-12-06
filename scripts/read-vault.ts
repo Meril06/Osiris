@@ -1,155 +1,147 @@
-// AI-generated with free-pi, review pending (M0 task 0.8, unblocks the guard-batch revert).
+// First version: free-pi (M0 0.8, broadcaster check). Extended by claude-code for the M1 exit test, review pending.
 //
-// READ-ONLY vault inspection. This script:
-//   - uses a viem PUBLIC client only (createPublicClient). No wallet client, no
-//     signing, no sending. It is structurally incapable of moving funds.
-//   - never reads, prints or logs a private key. Each *_PRIVATE_KEY is used only
-//     in-memory to derive a public address, and only when the matching
-//     *_ADDRESS is not set.
-//   - reads only functions that exist in @bloxchain/contracts/abi/BasicAccount.abi.json.
+// READ-ONLY. Public client only: no wallet client, nothing is signed or sent. Role-gated views are read
+// with the BROADCASTER *address* as the eth_call sender. Keys are used only to derive an address when
+// <PREFIX>_ADDRESS is not set, and are never printed.
+//
+// M1 exit test (docs/PLAN.md): prints owner, broadcaster, agent role and the allowlist, and checks
+//   - owner = OWNER, BROADCASTER is a broadcaster, AGENT holds no owner/broadcaster/recovery role
+//   - AGENT role holds the AGENT wallet only, with SIGN on exactInputSingle + requestAndApproveExecution only
+//   - exactInputSingle has exactly one target: SwapRouter02
+//   - no other whitelist entry except approve -> WETH (D3-A, owner-signed only)
+//   - WETH allowance vault -> SwapRouter02 > 0 (1.4) and vault WETH > 0 (1.5)
+// Exit code 1 if any check fails.
 //
 // Usage:
-//   npx tsx scripts/read-vault.ts 0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C
-//
-// Read functions used (verified present in BasicAccount.abi.json):
-//   owner()                view returns (address)     -> current owner
-//   getBroadcasters()      view returns (address[])   -> broadcaster wallets
-//   getRecovery()          view returns (address)     -> recovery wallet
-//   getTimeLockPeriodSec() view returns (uint256)      -> timelock period, seconds
-// All four are public convenience views (they call EngineBlox.getAuthorizedWallet*
-// directly and are NOT role-gated), so a plain public client can read them.
+//   npx tsx scripts/read-vault.ts                 # vault-01
+//   npx tsx scripts/read-vault.ts --vault 0x...   # any vault
 
 import 'dotenv/config';
+import { formatUnits, type Address, type Hex } from 'viem';
+import { TxAction } from '@bloxchain/sdk';
 import {
-  createPublicClient,
-  getAddress,
-  http,
-  isAddress,
-  type Abi,
-  type Address,
-} from 'viem';
-import { privateKeyToAddress } from 'viem/accounts';
-import { sepolia } from 'viem/chains';
-import basicAccountAbiJson from '@bloxchain/contracts/abi/BasicAccount.abi.json' with { type: 'json' };
+  AGENT_ROLE,
+  APPROVE_SELECTOR,
+  BROADCASTER_ROLE,
+  EXACT_INPUT_SINGLE_SELECTOR,
+  REQUEST_AND_APPROVE_SELECTOR,
+  SWAP_ROUTER02,
+  WETH,
+  actionNames,
+  fail,
+  fnOf,
+  hasAction,
+  permBitmap,
+  readSnapshot,
+  roleOf,
+  sepoliaClient,
+  vaultArg,
+  walletAddress,
+} from './lib/vault.js';
 
-const basicAccountAbi = basicAccountAbiJson as unknown as Abi;
-const SEPOLIA_CHAIN_ID = 11155111;
-
-function fail(msg: string): never {
-  console.error(`ERROR: ${msg}`);
-  process.exit(1);
-}
-
-/**
- * Resolve a wallet address from <PREFIX>_ADDRESS, or derive it from
- * <PREFIX>_PRIVATE_KEY when the address is absent. The private key is used
- * in-memory only; it is never printed or logged.
- */
-function resolveAddress(prefix: 'OWNER' | 'BROADCASTER' | 'AGENT'): Address | undefined {
-  const addrRaw = process.env[`${prefix}_ADDRESS`]?.trim();
-  if (addrRaw) {
-    if (!isAddress(addrRaw)) fail(`${prefix}_ADDRESS is not a valid address`);
-    return getAddress(addrRaw);
-  }
-  const keyRaw = process.env[`${prefix}_PRIVATE_KEY`]?.trim();
-  if (keyRaw) {
-    const key = keyRaw.startsWith('0x') ? keyRaw : `0x${keyRaw}`;
-    if (!/^0x[0-9a-fA-F]{64}$/.test(key)) fail(`${prefix}_PRIVATE_KEY is not a 32-byte hex key`);
-    try {
-      return getAddress(privateKeyToAddress(key as `0x${string}`));
-    } catch {
-      fail(`${prefix}_PRIVATE_KEY could not be converted to an address`);
-    }
-  }
-  return undefined;
-}
-
-function verdictFor(role: 'OWNER' | 'BROADCASTER' | 'AGENT', isOwner: boolean, isBroadcaster: boolean): string {
-  // MATCH = the address actually has the on-chain role its name implies.
-  switch (role) {
-    case 'OWNER':
-      return isOwner ? 'MATCH' : 'MISMATCH';
-    case 'BROADCASTER':
-      return isBroadcaster ? 'MATCH' : 'MISMATCH';
-    case 'AGENT':
-      // The agent must be neither owner nor broadcaster.
-      return !isOwner && !isBroadcaster ? 'MATCH' : 'MISMATCH';
-  }
-}
+const SIGN = TxAction.SIGN_META_REQUEST_AND_APPROVE;
+const EXEC = TxAction.EXECUTE_META_REQUEST_AND_APPROVE;
 
 async function main(): Promise<void> {
-  const vaultArg = process.argv[2];
-  if (!vaultArg) fail('usage: npx tsx scripts/read-vault.ts <vault address>');
-  if (!isAddress(vaultArg)) fail(`not a valid address: ${vaultArg}`);
-  const vault = getAddress(vaultArg);
+  const vault = vaultArg();
+  const owner = walletAddress('OWNER') ?? fail('OWNER_ADDRESS (or OWNER_PRIVATE_KEY) not set');
+  const broadcaster = walletAddress('BROADCASTER') ?? fail('BROADCASTER_ADDRESS (or key) not set');
+  const agent = walletAddress('AGENT') ?? fail('AGENT_ADDRESS (or key) not set');
 
-  const rpcUrl = process.env.SEPOLIA_RPC_URL ?? process.env.RPC_URL;
-  if (!rpcUrl) fail('SEPOLIA_RPC_URL (or RPC_URL) is not set in .env');
+  const client = await sepoliaClient();
+  const s = await readSnapshot(client, vault, broadcaster, [agent]);
+  const label = (a: Address) => (a === owner ? 'OWNER' : a === broadcaster ? 'BROADCASTER' : a === agent ? 'AGENT' : 'other');
+  const roleName = (h: Hex) => s.roles.find((r) => r.hash.toLowerCase() === h.toLowerCase())?.name ?? h;
+  const fnName = (sel: Hex) => {
+    const f = fnOf(s, sel);
+    return f ? (f.signature.split('(')[0] ?? f.signature) : sel;
+  };
 
-  const client = createPublicClient({ chain: sepolia, transport: http(rpcUrl) });
-
-  const chainId = await client.getChainId();
-  if (chainId !== SEPOLIA_CHAIN_ID) fail(`RPC chain id is ${chainId}, expected ${SEPOLIA_CHAIN_ID} (Sepolia)`);
-
-  const code = await client.getCode({ address: vault });
-  if (!code || code === '0x') fail(`no contract code at ${vault} on Sepolia`);
-
-  console.log(`Vault:        ${vault}`);
-  console.log(`Network:      Sepolia (${chainId}), block ${await client.getBlockNumber()}`);
+  console.log(`Vault       ${vault}  (Sepolia, block ${s.block})`);
+  console.log(`owner       ${s.owner}  [${label(s.owner)}]`);
+  for (const b of s.broadcasters) console.log(`broadcaster ${b}  [${label(b)}]`);
+  console.log(`recovery    ${s.recovery}  [${label(s.recovery)}]`);
+  console.log(`timelock    ${s.timeLockPeriodSec} s (${(Number(s.timeLockPeriodSec) / 86400).toFixed(2)} days)`);
+  console.log(`pending     ${s.pending.length === 0 ? 'none' : s.pending.join(', ')}`);
   console.log('');
 
-  // ---- Read the vault state (public client, view calls only) ----
-  const [vaultOwner, broadcasters, recovery, timeLockPeriodSec] = await Promise.all([
-    client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'owner' }) as Promise<Address>,
-    client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'getBroadcasters' }) as Promise<Address[]>,
-    client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'getRecovery' }) as Promise<Address>,
-    client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'getTimeLockPeriodSec' }) as Promise<bigint>,
+  console.log('Roles');
+  for (const r of s.roles) {
+    console.log(`  ${r.name}  (${r.wallets.length}/${r.maxWallets} wallets)`);
+    for (const w of r.wallets) console.log(`    wallet  ${w}  [${label(w)}]`);
+    for (const p of r.perms) console.log(`    perm    ${fnName(p.selector).padEnd(32)} ${actionNames(p.bitmap).join(', ')}`);
+  }
+  console.log('');
+
+  const whitelisted = s.functions.filter((f) => f.targets.length > 0);
+  console.log(`Allowlist  (${s.functions.length} registered functions, ${whitelisted.length} with targets)`);
+  for (const f of whitelisted) console.log(`  ${f.selector} ${f.signature}\n    -> ${f.targets.join(', ')}`);
+  console.log('');
+
+  console.log('Funds');
+  console.log(`  vault WETH  ${formatUnits(s.weth, 18)}`);
+  console.log(`  vault USDC  ${formatUnits(s.usdc, 6)}`);
+  console.log(`  allowance   ${formatUnits(s.allowance, 18)} WETH (vault -> SwapRouter02)`);
+  console.log('');
+
+  // ---- exit test ----
+  const checks: Array<[string, boolean, string?]> = [];
+  const check = (name: string, ok: boolean, detail?: string) => checks.push([name, ok, detail]);
+
+  check('owner is OWNER', s.owner === owner, s.owner);
+  check('BROADCASTER is a broadcaster', s.broadcasters.includes(broadcaster));
+  check('AGENT is not owner / broadcaster / recovery', s.owner !== agent && !s.broadcasters.includes(agent) && s.recovery !== agent);
+  const agentRoles = s.walletRoles[agent] ?? [];
+  check(
+    'AGENT wallet holds only the AGENT role',
+    agentRoles.length === 1 && agentRoles[0]!.toLowerCase() === AGENT_ROLE.toLowerCase(),
+    agentRoles.map(roleName).join(', ') || 'none',
+  );
+  const agentRole = roleOf(s, AGENT_ROLE);
+  check('AGENT role exists', !!agentRole);
+  check('AGENT role holds the AGENT wallet only', !!agentRole && agentRole.wallets.length === 1 && agentRole.wallets[0] === agent, agentRole?.wallets.join(', '));
+  const expectedAgentPerms = new Map<string, number>([
+    [EXACT_INPUT_SINGLE_SELECTOR.toLowerCase(), 1 << SIGN],
+    [REQUEST_AND_APPROVE_SELECTOR.toLowerCase(), 1 << SIGN],
   ]);
+  const agentPermsOk =
+    !!agentRole &&
+    agentRole.perms.length === expectedAgentPerms.size &&
+    agentRole.perms.every((p) => expectedAgentPerms.get(p.selector) === p.bitmap);
+  check(
+    'AGENT perms = SIGN on exactInputSingle + requestAndApproveExecution only',
+    agentPermsOk,
+    agentRole?.perms.map((p) => `${fnName(p.selector)}:${actionNames(p.bitmap).join('|')}`).join('; '),
+  );
+  check('AGENT has no approve permission (D3-A)', permBitmap(agentRole, APPROVE_SELECTOR) === undefined);
 
-  const ownerNorm = getAddress(vaultOwner);
-  const recoveryNorm = getAddress(recovery);
-  const broadcasterNorm = broadcasters.map((b) => getAddress(b));
+  const bRole = roleOf(s, BROADCASTER_ROLE);
+  check('BROADCASTER role can EXECUTE exactInputSingle', hasAction(permBitmap(bRole, EXACT_INPUT_SINGLE_SELECTOR) ?? 0, EXEC));
 
-  console.log('Vault state:');
-  console.log(`  owner():                ${ownerNorm}`);
-  console.log(`  getBroadcasters():      ${broadcasterNorm.length === 0 ? '(none)' : ''}`);
-  for (const b of broadcasterNorm) console.log(`                          ${b}`);
-  console.log(`  getRecovery():          ${recoveryNorm}`);
-  console.log(`  getTimeLockPeriodSec(): ${timeLockPeriodSec} seconds` +
-    (timeLockPeriodSec > 0n ? ` (~${(Number(timeLockPeriodSec) / 86400).toFixed(2)} days)` : ''));
+  const swapTargets = fnOf(s, EXACT_INPUT_SINGLE_SELECTOR)?.targets ?? [];
+  check('exactInputSingle allowlist = [SwapRouter02] exactly', swapTargets.length === 1 && swapTargets[0] === SWAP_ROUTER02, swapTargets.join(', ') || 'none');
+
+  const extra = whitelisted.filter((f) => {
+    if (f.selector === EXACT_INPUT_SINGLE_SELECTOR.toLowerCase()) return false;
+    if (f.selector === APPROVE_SELECTOR.toLowerCase()) return !(f.targets.length === 1 && f.targets[0] === WETH);
+    return true;
+  });
+  check(
+    'no other allowlist entries (approve -> WETH only, D3-A)',
+    extra.length === 0,
+    extra.map((f) => `${f.signature} -> ${f.targets.join(',')}`).join('; ') || undefined,
+  );
+
+  check('WETH allowance vault -> SwapRouter02 > 0 (1.4)', s.allowance > 0n);
+  check('vault WETH > 0 (1.5)', s.weth > 0n);
+
+  console.log('M1 exit test');
+  for (const [name, ok, detail] of checks) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? `  (${detail})` : ''}`);
+  const failed = checks.filter(([, ok]) => !ok).length;
   console.log('');
-
-  // ---- Compare my wallets against the vault roles ----
-  const myWallets: Array<{ role: 'OWNER' | 'BROADCASTER' | 'AGENT'; address?: Address }> = [
-    { role: 'OWNER', address: resolveAddress('OWNER') },
-    { role: 'BROADCASTER', address: resolveAddress('BROADCASTER') },
-    { role: 'AGENT', address: resolveAddress('AGENT') },
-  ];
-
-  console.log('My wallets vs vault roles:');
-  for (const { role, address } of myWallets) {
-    if (!address) {
-      console.log(`  ${role.padEnd(11)} (not set in .env)`);
-      continue;
-    }
-    const isOwner = address === ownerNorm;
-    const isBroadcaster = broadcasterNorm.includes(address);
-    const verdict = verdictFor(role, isOwner, isBroadcaster);
-    console.log(
-      `  ${role.padEnd(11)} ${address}  is owner? ${isOwner ? 'yes' : 'no '}  in broadcaster list? ${isBroadcaster ? 'yes' : 'no '}  -> ${verdict}`,
-    );
-  }
-
-  console.log('');
-  const bCast = myWallets.find((w) => w.role === 'BROADCASTER')?.address;
-  if (bCast) {
-    console.log(
-      bCast && broadcasterNorm.includes(bCast)
-        ? 'RESULT: BROADCASTER wallet is authorized on this vault. The guard-batch revert is NOT a broadcaster mismatch.'
-        : 'RESULT: BROADCASTER MISMATCH. This wallet is not a vault broadcaster, so batches from it revert at _validateBroadcaster.',
-    );
-  }
-  console.log('No transaction was sent. Read-only.');
+  console.log(failed === 0 ? `RESULT: PASS (${checks.length} checks)` : `RESULT: FAIL (${failed} of ${checks.length} checks failed)`);
+  console.log('Read-only: no transaction was sent.');
+  if (failed) process.exit(1);
 }
 
 main().catch((e: unknown) => fail((e as Error).message));

@@ -44,6 +44,13 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | scripts/spike.ts (D3-A stages approve-guard / approve-role / approve; verify checks for approve), docs/DECISIONS.md (D3 approved), evidence/LOG.md + STATUS.md (M0 closed) | claude-code | Assisted | pending | 2026-12-06 |
 | evidence/LOG.md (0.8 diagnosis + result), FEEDBACK.md (Bloxchain items 8–10), STATUS.md (0.8/0.9) | claude-code | Assisted | pending | 2026-12-06 |
 | FEEDBACK.md (Bloxchain item 11 + M0 close row; Uniswap section + M0 row) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/lib/vault.ts, scripts/setup-vault.ts (M1 shared helpers + idempotent vault config) | claude-code | Generated | pending | 2026-12-06 |
+| scripts/read-vault.ts (extended to the M1 exit test; first version free-pi), package.json scripts, evidence/LOG.md + STATUS.md (M1) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/lib/policy.ts, scripts/policy-check.ts (M1 1.6: D1-B/D2-B broadcaster policy + exit test) | claude-code | Generated | pending | 2026-12-06 |
+| docs/DECISIONS.md (D1-B, D2-B, D18-A recorded), .env.example (POLICY_*), .gitignore (scripts/lib), STATUS.md (M1 done) | claude-code | Assisted | pending | 2026-12-06 |
+| FEEDBACK.md (Bloxchain items 12–13 + M1 row) | claude-code | Assisted | pending | 2026-12-06 |
+| agent/src/ens.ts, agent/src/ens-check.ts (M2 2.4: live ENS policy read, `ens:check`) | claude-code | Generated | pending | 2026-12-06 |
+| docs/BLOXCHAIN_NOTES.md (ENS 2.5 section), docs/DECISIONS.md (M2 findings D10–D12), evidence/LOG.md + STATUS.md (M2), package.json | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

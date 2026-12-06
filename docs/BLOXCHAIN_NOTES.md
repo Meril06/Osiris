@@ -112,3 +112,47 @@ The web docs at docs.bloxchain.app were **not** consulted. The Solidity source i
 - **Meta-tx fields:** signer nonce, `deadline`, `chainId`, `maxGasPrice` (`tx.gasprice` cap), and `handlerContract == vault`. Signing is EIP-712 with domain name `"Bloxchain"`, version `"1.1.0"`.
 - **Role-gated views:** most views revert for callers without a role, including `getTransaction`, `getPendingTransactions`, `getAuthorizedWallets`, `getFunctionWhitelistTargets` and `getSignerNonce` (`BaseStateMachine.sol:416-588`). The dashboard can `eth_call` with `from` set to a role holder's public address (SDK: `BaseStateMachine.setReadSender()` / `readAs`), or read the public events. No key is needed either way.
 - **Changing the broadcaster:** `updateBroadcasterRequest` (owner, direct call, timelocked) or `updateBroadcasterApprovalWithMetaTx` (owner signs, current broadcaster submits) (`core/security/SecureOwnable.sol:181,218`).
+
+## ENS (M2 task 2.5, 2026-12-06, claude-code)
+Sources: ENS docs pages `/ensv2/overview`, `/learn/deployments` (Sepolia ENSv2), `/ensv2/enhanced-access-control`,
+`/ensv2/permissioned-resolver`, `/ensv2/subnames`, `/ensip/25`, `/ensip/26`; the ERC-8004 repo README +
+`ERC8004SPEC.md` (github.com/erc-8004/erc-8004-contracts). Each on-chain fact below was checked read-only on Sepolia.
+
+### ENSv2 status of `osiris.eth`: **CONFIRMED ENSv2**
+- The legacy ENSv1 registry `0x0000…2e1e` has no owner, resolver or record for `osiris.eth` (`recordExists` = false).
+- The Universal Resolver (`0xeEeE…EeEe`, viem's default, now an upgradable proxy) resolves `osiris.eth` to resolver
+  `0x20df40F0B4e6434846F485d58413ce6097b7Cc41`. That is a 77-byte proxy whose ERC-1967 implementation slot is
+  `0x115eb53F…2b2C`, the docs' Sepolia `PermissionedResolverImpl`. An unregistered `.eth` name resolves to no resolver.
+- Subnames: ENSv2 offers (1) records for full names (`guard.osiris.eth`) written on the parent's resolver and
+  resolved by wildcard (ENSIP-10), with no token, or (2) owned subname tokens through a `UserRegistry` attached with
+  `setSubregistry()`. Today `guard.` and `vault-01.osiris.eth` reach the parent's resolver and return empty records
+  (task 2.1–2.3 not done yet). `agent/src/ens.ts` works with either method because it reads through the Universal Resolver.
+- With method (1), "who can repoint `guard`" = whoever holds `ROLE_SET_ADDRESS` on the parent resolver. That must be OWNER only.
+
+### D10 Enhanced Access Control: **SUPPORTED (with one caveat)**
+- The resolver is a PermissionedResolver, which supports per-text-key roles: `ROLE_SET_TEXT` (`1 << 4`), with resource
+  = `keccak256(bytes(key))`. Grants go through `grantSetterRoles(setter, account)` and revokes through
+  `revokeRoles(resource, ROLE_SET_TEXT, account)` (docs; ABI not fetched, VERIFY before use).
+- Caveat (docs): "There is no per-name scoping". A grant for key `agent-context` lets the holder write `agent-context`
+  on **every** name this resolver serves (`osiris.eth`, `guard.`, `vault-01.`). It is harmless for `agent-context`, but
+  `addr`, `max_trade`, `hourly_cap`, `allowed_router`, `status`, `flagged_recipient` and `incident_hash` must never be delegated.
+
+### D11 ENSIP-25 / ERC-8004: **REGISTRY FOUND on Sepolia**
+- The official repo README lists the Ethereum Sepolia IdentityRegistry as `0x8004A818BFB912233c491871b3d84c89A494BD9e`
+  (ReputationRegistry `0x8004B663056A597Dffe9eCcC1965A193B7388713`; no Validation Registry listed). On-chain it has proxy
+  code, and `name()`/`symbol()` = `AgentIdentity`/`AGENT`. A second live contract `0x8004a609…8847` (`AID`) is not in
+  the repo: do not use it.
+- Registration: `register(string agentURI) returns (uint256 agentId)` mints an ERC-721 to `msg.sender` (spec). It
+  should be sent by OWNER, not the agent key (the agent never writes identity or ENS).
+- ENSIP-25 record on `guard.osiris.eth`: key `agent-registration[<ERC-7930 registry>][<agentId>]`, value `1`.
+  ERC-7930 encoding, derived from the ENSIP-25 mainnet example
+  (`0x0001 0000 01 01 14 <addr>` = version, eip155 type, chain-ref length, chain id, address length, address):
+  Sepolia (chain id `0xaa36a7`, 3 bytes) gives `0x00010000 03 aa36a7 14 8004a818bfb912233c491871b3d84c89a494bd9e`
+  (no spaces). VERIFY against ERC-7930 before writing the record.
+
+### D12 ENSIP-28 / ERC-1271: **NOT SUPPORTED** (confirms A8)
+- `BasicAccount.abi.json` has no `isValidSignature`, so the vault cannot give ERC-1271 consent. Option B (skip ENSIP-28).
+
+### ENSIP-26 keys (for task 2.3)
+- `agent-context`: any format suitable for agents (plain text, Markdown, YAML, JSON). This is the entry point.
+- `agent-endpoint[<protocol>]`: a URL or `ipfs://` URI; protocols `mcp`, `a2a`, `web`. We use `agent-endpoint[web]` = dashboard URL.

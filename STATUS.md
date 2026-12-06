@@ -1,15 +1,15 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M0 done: allowed swap txId 9 + blocked call on-chain; D3-A approved and built)
-Current milestone: M1 next (M0 done)
+Last updated: 2026-12-06 by claude-code (M2: ens.ts + ens:check built, 2.5 findings; waiting on owner ENS writes 2.1–2.3)
+Current milestone: M2 in progress (M0, M1 done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
 |---|---|---|---|---|---|
 | Kick-off (ENS commit, faucets, hosting) | 1 | 22:35–22:50 | done (0.1 ENS registered, 0.2 wallets funded, 0.3 RPC and hosting configured) | yes | ENS on app.ens.domains (Sepolia); keys in `.env` (git-ignored) |
 | M0 tooling + spike | 1 | 22:35–00:35 | **done**: 0.1–0.9 done (Foundry deferred) | yes | `evidence/LOG.md` (0.7, 0.8); allowed swap [0x3f8b…6156](https://sepolia.etherscan.io/tx/0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156); blocked [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) |
-| M1 vault + allowlist | 1 | 00:35–02:05 | not started; already done on vault-01 via the spike (D18-A not yet formally approved): 1.1 vault, 1.2 AGENT role, 1.3 allowlist, 1.4 approval (D3-A), 1.5 funding. Remaining: 1.6 D1/D2 choice, `scripts/setup-vault.ts` / `read-vault.ts` per plan | | |
-| M2 ENS | 1 | 02:05–03:35 | not started | | |
+| M1 vault + allowlist | 1 | 00:35–02:05 | **done** except 1.7 (P3, deferred) and 1.8 (owner FEEDBACK note): 1.1–1.5 on-chain via the spike (D18-A); `scripts/setup-vault.ts` + `scripts/read-vault.ts`; 1.6 D1-B/D2-B broadcaster policy (`scripts/lib/policy.ts`, `scripts/policy-check.ts`) | yes: read-back 13/13 PASS; policy 6/6 PASS (over-cap → HOLD, bad recipient/fee → REJECT, wrong target → guard reverts) | `evidence/LOG.md` (M1 section); no new txs |
+| M2 ENS | 1 | 02:05–03:35 | **in progress**: 2.4 `agent/src/ens.ts` + `npm run ens:check` built (live read, no cache, fails closed); 2.5 done (ENSv2 confirmed; D10 supported, D11 registry found, D12 not supported). **Waiting on owner:** 2.1 subnames, 2.2 addresses, 2.3 text records, then re-run `npm run ens:check` | no (records not set yet) | `evidence/LOG.md` (M2), `docs/BLOXCHAIN_NOTES.md` (ENS) |
 | M3 agent swap | 1 | 09:00–11:00 | not started | | |
 | M4a blocked tx | 1 | 11:00–12:00 | not started | | |
 | M5 retire | 1 | 12:00–13:00 | not started | | |
@@ -46,4 +46,6 @@ D0–D14 plus D16–D20 in `docs/DECISIONS.md`.
 - D13: option A selected (fee tier 3000), recorded 2026-12-06. Quote data now complete.
 - D7: pending owner approval. A one-transaction retire is impossible (A1 NOT FOUND), so the minimum is two transactions, which conflicts with CLAUDE.md §2.7(a).
 - D3: option A approved 2026-12-06 by owner; built and on-chain (vault txIds 6–8).
-- D16, D17, D18, D20: recommended options only, not yet approved. Note: the spike already used vault-01 as the real vault (D18-A in practice); please approve or reject D18 formally.
+- D1, D2: option B approved 2026-12-06 by owner; built in M1 1.6 (off-chain broadcaster check).
+- D18: option A approved 2026-12-06 by owner (vault-01 = spike account).
+- D16, D17, D20: recommended options only, not yet approved. D17 decides who files a HOLD on-chain (needed for M4b; until then a HOLD is not submitted).
