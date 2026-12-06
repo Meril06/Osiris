@@ -18,7 +18,7 @@ Trading agents usually hold their own keys. One prompt injection or one compromi
 7. 
 ENS publishes identity and policy; it does not enforce anything. Enforcement happens in Bloxchain on-chain. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
-## Theme mapping
+## Map
 | Name | Component | Role |
 | :--- | :--- | :--- |
 | **The Ba** | ENS pointer (`guard.osiris.eth`) | Resolves the active vault address; stays continuous across vault rotations. |
