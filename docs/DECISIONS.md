@@ -45,6 +45,7 @@ Evidence and file:line references are in `docs/BLOXCHAIN_NOTES.md`. These findin
 - Next step: run `scripts/read-vault.ts` to compare `getBroadcasters()` with the broadcaster wallet. Do not rerun the spike until the result is known. A rerun uses new signatures and gas.
 - A fix that changes the broadcaster on vault-01, or mints a replacement vault, is a new decision. It needs owner approval and must be recorded here before it runs.
 - **UPDATE 2026-12-06: broadcaster-mismatch hypothesis ruled out.** `scripts/read-vault.ts` shows `getBroadcasters()` = `0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4` = the BROADCASTER wallet (MATCH). `scripts/simulate-guard-batch.ts` (no tx) reverts with empty data (OOG) at gas 1,500,000 and succeeds at 10,000,000/30,000,000; `estimateGas` = 5,624,264. The original revert was gas starvation, not a broadcaster or permission mismatch. See `evidence/LOG.md` (0.8).
+- **Root cause found (2026-12-06, owner).** The guard batch and role batch reverted at 1.5M gas with empty revert data. `scripts/simulate-guard-batch.ts` passes at 10M and 30M gas, and `estimateGas` returns 4.2M (guard) and 6.2M (role). The broadcaster check (`scripts/read-vault.ts`) also passed, so the broadcaster is authorized. Fix: raise gas limits in `spike.ts` to 6M (guard) and 8M (role). No architecture change.
 
 ## Approved architecture changes
 | Date | What changed | Why | Approved by |

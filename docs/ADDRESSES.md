@@ -8,7 +8,7 @@ Status key:
 | Contract | Address | Source | Status |
 |---|---|---|---|
 | Bloxchain BasicFactory | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` | `docs/BLOXCHAIN_NOTES.md` §1 (`official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
-| Bloxchain BasicAccount (clone template) | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6). VERIFY: whether this is the implementation or the clone template |
+| Bloxchain BasicAccount (clone template) | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner): verified source BasicAccount.sol (v0.8.35). Implementation that vault-01 clones (EIP-1167). Constructor disables initializers, so it is a clone source, not a usable vault |
 | Bloxchain EngineBlox | `0x3500b5a7b73d691b32cec7bb7346dc16e78808a3` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
 | Bloxchain SecureOwnableDefinitions | `0x45daf8a1ad56f9d6095df38e562dddcdbc2652e7` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
 | Bloxchain RuntimeRBACDefinitions | `0xebf95ea80e5a5576f49b1458babbe5694e01c895` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
@@ -28,9 +28,9 @@ D19 (approved 2026-12-05): the six Bloxchain rows were updated from catalog `cre
 
 | Item | Address | Tx | Status |
 |---|---|---|---|
-| OWNER (human) | TODO(owner) | none | Public address only; never paste a key |
-| BROADCASTER (bot) | TODO(owner) | none | Public address only |
-| AGENT (bot) | TODO(owner) | none | Public address only |
+| OWNER (human) | `0xfbe1390B783589d2e62603d46b2E5db55a3fe154` | none | Public address only. Matches vault-01 creator |
+| BROADCASTER (bot) | `0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4` | none | Public address only. On vault-01 broadcaster list (`read-vault.ts`, block 12281283). Sender of the reverted guard batch (`0xfc19b794…a3a0b9b`) |
+| AGENT (bot) | `0xcD9B7303C1949c85aC97423499a985736B63a83C` | none | Public address only. Must not hold owner or broadcaster roles (D8) |
 | vault-01 | `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C` | deploy tx `0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96` | VERIFIED (owner): Minimal Proxy (EIP-1167) to `0xcD82…900b17402`; creator `0xfbe1390B…55a3fe154` = OWNER wallet; deploy tx status Success. Broadcaster list not yet checked (see `scripts/read-vault.ts`) |
 | vault-02 | TODO | TODO | Not deployed (M6) |
 | ATTACKER (demo) | TODO(owner) | none | Not created |

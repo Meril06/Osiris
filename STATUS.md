@@ -7,7 +7,7 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | M | Pri | Window | Status | Exit test passed | Evidence |
 |---|---|---|---|---|---|
 | Kick-off (ENS commit, faucets, hosting) | 1 | 22:35–22:50 | done (0.1 ENS registered, 0.2 wallets funded, 0.3 RPC and hosting configured) | yes | ENS on app.ens.domains (Sepolia); keys in `.env` (git-ignored) |
-| M0 tooling + spike | 1 | 22:35–00:35 | in progress: 0.1–0.7 done; 0.8 in progress (vault-01 deployed at `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C`; guard batch tx `0xfc19b794…a3a0b9b` reverted, cause not yet confirmed); 0.9 not started | no | `docs/BLOXCHAIN_NOTES.md`, `docs/ADDRESSES.md`, `scripts/check-pool.ts`, `evidence/LOG.md` (0.7 section and quote addendum) |
+| M0 tooling + spike | 1 | 22:35–00:35 | in progress: 0.1–0.7 done; 0.8 in progress (vault-01 deployed at `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C`; broadcaster authorized per `read-vault.ts`; guard batch already on-chain, whitelist PRESENT per `spike.ts verify`; role batch sent in tx `0x8cff8c8e…bdb4fa`: outer call succeeded, inner batch FAILED, AGENT role not created; failing action not yet identified; allowed and blocked calls not run); 0.9 not started | no | `docs/BLOXCHAIN_NOTES.md`, `docs/ADDRESSES.md`, `scripts/check-pool.ts`, `evidence/LOG.md` (0.7 section and quote addendum) |
 | M1 vault + allowlist | 1 | 00:35–02:05 | not started | | |
 | M2 ENS | 1 | 02:05–03:35 | not started | | |
 | M3 agent swap | 1 | 09:00–11:00 | not started | | |
