@@ -14,10 +14,10 @@ Status key:
 | Bloxchain RuntimeRBACDefinitions | `0xebf95ea80e5a5576f49b1458babbe5694e01c895` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
 | Bloxchain GuardControllerDefinitions | `0xc3978841885f8c6f7b408b7264c63842d66d0b2c` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
 | Uniswap v3 Factory | `0x0227628f3F023bb0B980b67D528571c95c6DaC1c` | QuickNode Sepolia guide; used in `check:pool` run | VERIFIED (owner, task 0.6: "Uniswap V3 Sepolia contracts") |
-| Uniswap v3 SwapRouter02 | `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` | Project brief | VERIFY: a public repo labels this address "UniversalRouter"; `BLOXCHAIN_NOTES.md` says it is unconfirmed. `check:pool` confirmed `factory()` and `WETH9()` match, but check the contract name on Etherscan and the Uniswap deployments page |
+| Uniswap v3 SwapRouter02 | `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` | Project brief; `check:pool` confirmed factory and WETH9 wiring | VERIFIED (owner): Etherscan name SwapRouter02, verified source (v0.7.6), constructor matches. Not an upgradeable proxy: "Read as Proxy" shows implementation = same address, and the read functions (WETH9, factory, factoryV2, positionManager, checkOracleSlippage) are SwapRouter02's own. Contract is called directly |
 | Uniswap v3 QuoterV2 | `0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3` | Uniswap Sepolia reference list; used in 0.7 quote run (block 12279950) | VERIFIED (owner): verified source on Etherscan, name QuoterV2; quote method "Quote Exact Input" seen in transaction history |
-| WETH | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` | Common Sepolia WETH9; used in `check:pool` run | VERIFY: pool check confirmed code present and 18 decimals, but confirm the token name on Etherscan |
-| USDC | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | Circle Sepolia USDC; used in `check:pool` run | VERIFY: pool check confirmed code present and 6 decimals, but confirm the token name on Etherscan |
+| WETH | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` | Common Sepolia WETH9; used in `check:pool` run | VERIFIED (owner): contract name WETH9, verified source (v0.4.19); token name "Wrapped Ether", symbol WETH, 18 decimals. Not a proxy |
+| USDC | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | Circle Sepolia USDC; used in `check:pool` run | VERIFIED (owner): FiatTokenProxy (Circle, verified source v0.6.12). Implementation `0xDa317C1d3E835dD5F1BE459006471aCAA1289068` is FiatTokenV2_2. Read via Read as Proxy on the proxy address: symbol() = USDC, decimals() = 6 |
 | ENS (Sepolia) | Use https://sepolia.app.ens.domains and the ENSv2 deployments page | docs.ens.domains | UNVERIFIED (needed for M2, not M0) |
 
 Official Bloxchain list: https://github.com/PracticalParticle/Bloxchain-Protocol/blob/main/official-deployed-addresses.json. Re-check it before M2; it takes precedence over this table.
@@ -31,7 +31,7 @@ D19 (approved 2026-12-05): the six Bloxchain rows were updated from catalog `cre
 | OWNER (human) | TODO(owner) | none | Public address only; never paste a key |
 | BROADCASTER (bot) | TODO(owner) | none | Public address only |
 | AGENT (bot) | TODO(owner) | none | Public address only |
-| vault-01 | `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C` | deploy tx `0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96` | Deployed (owner). VERIFY on Etherscan: creator is the OWNER address and the tx succeeded |
+| vault-01 | `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C` | deploy tx `0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96` | VERIFIED (owner): Minimal Proxy (EIP-1167) to `0xcD82…900b17402`; creator `0xfbe1390B…55a3fe154` = OWNER wallet; deploy tx status Success. Broadcaster list not yet checked (see `scripts/read-vault.ts`) |
 | vault-02 | TODO | TODO | Not deployed (M6) |
 | ATTACKER (demo) | TODO(owner) | none | Not created |
 
