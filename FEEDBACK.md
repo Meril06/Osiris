@@ -17,9 +17,18 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 6. **Rejections leave no record.** A guard rejection reverts the entire transaction with no event, whereas held, cancelled and inner-failed requests do leave records (and an inner failure is not a revert). A "blocked attempt" therefore has no on-chain proof unless the target or function is missing from the allowlist. *Suggestion:* emit a rejection event, or expose an append-only rejection log.
 7. **One timelock per vault, 1-day minimum.** The delay is a single `timeLockPeriodSec` per account (1–90 days on `BasicAccount`, so 24 h minimum) applied to every held request. That is too coarse for a small treasury: we want a 60-second hold for a tainted trade, not a day. *Suggestion:* allow a per-request or per-function delay bounded separately from the account-wide value.
 
+**Friction found in the M0 spike (source: `evidence/LOG.md`, 0.8 diagnosis)**
+
+8. **Silent inner failure.** When the guarded call fails, the outer transaction still succeeds: the receipt says `success` and Etherscan shows a green tick, while the EngineBlox record ends `FAILED`. Three of our first five vault transactions (one guard batch, two role batches) failed this way, and we only noticed because a later read-back showed the AGENT role missing. `eth_call` and `estimateGas` cannot catch it either, because they only see the outer call. The SDK's `waitForTransactionAndAssertInner` helps after the fact, but nothing warns *before* sending. *Suggestion:* an SDK pre-send check that simulates with logs (`eth_simulateV1`) and refuses to send unless the inner status is `COMPLETED`; and a prominent note in the getting-started docs that "mined" does not mean "executed".
+
+9. **Empty result data.** Every failed record had an empty `TxExecutionResult.result`, so the SDK's revert decoder had nothing to decode. With custom errors everywhere else, empty data means out of gas, but you only learn that by elimination. We had to write a replay tool (call the inner batch from the vault's own address, then re-simulate the whole signed tx at the pre-tx block) to tell an out-of-gas from a logic error. *Suggestion:* record an explicit marker when the inner call runs out of gas (e.g. compare `gasleft()` before/after the call), or document "empty result = inner out-of-gas" next to `TxExecutionResult`.
+
+10. **Gas-limit confusion.** There are two gas limits and both bit us. (a) The *signed* record `gasLimit` caps the inner call: 2M was too low for a 4-action guard batch (needed ~4M). (b) The *outer* tx gas limit must also cover the whole path: a role batch that needs ~3.3M when called directly needed ~9.7M end-to-end, so a 10M outer limit with an 8M record limit still failed inside. `estimateGas` returns the minimum gas at which the *outer* call doesn't revert, which can be a value at which the inner call fails, so "estimate × margin" is not safe. *Suggestion:* an SDK helper that returns a gas limit at which the inner status is `COMPLETED`, plus per-operation gas guidance (guard batch, role batch, swap) in the docs.
+
 | Date / time | Milestone | Note |
 |---|---|---|
 | 2026-12-0_ __:__ | M0 | Filled from `docs/BLOXCHAIN_NOTES.md` / `docs/DECISIONS.md` (7 items above): stale address catalog, mint gas, two-tx retire, broadcaster dependency, no calldata/amount checks, silent reverts, 1-day timelock. |
+| 2026-12-06 | M0 spike | Items 8–10: three vault txs "succeeded" with inner FAILED and empty result data; root cause was gas at two levels (signed record limit, outer tx limit); fixed by checking inner status with `eth_simulateV1` before sending. |
 | 2026-12-0_ __:__ | M1 | TODO(me) |
 | 2026-12-0_ __:__ | M5 | TODO(me) |
 | 2026-12-0_ __:__ | M6 | TODO(me) |

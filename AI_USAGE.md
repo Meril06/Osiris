@@ -39,6 +39,9 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | scripts/simulate-guard-batch.ts (read-only guard/role batch gas simulation) | free-pi | Generated | pending | 2026-12-06 |
 | scripts/spike.ts (M0 spike: guard/role/verify/allowed/blocked, dry-run by default, --send to submit) | free-pi | Generated | pending | 2026-12-06 |
 | evidence/LOG.md (0.8 vault-01 role check), STATUS.md + docs/DECISIONS.md (broadcaster mismatch ruled out) | free-pi | Assisted | pending | 2026-12-06 |
+| scripts/vault-events.ts, scripts/probe-batch.ts, scripts/trace-tx.ts (read-only diagnosis tools) | claude-code | Generated | pending | 2026-12-06 |
+| scripts/spike.ts (role batch gas 15M; inner-status pre-send check via eth_simulateV1) | claude-code | Assisted | pending | 2026-12-06 |
+| evidence/LOG.md (0.8 diagnosis + result), FEEDBACK.md (Bloxchain items 8–10), STATUS.md (0.8/0.9) | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

@@ -4,7 +4,11 @@ Append after every milestone. Screenshots go in `evidence/` as `M<n>-<short-name
 
 | Time (IST) | Milestone | What | Tx hash / link | Screenshot |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-06 | M0 0.8 | vault-01 minted via BasicFactory (OWNER sender, 76,628,359 gas, block 12279713) | [0xe501…9d96](https://sepolia.etherscan.io/tx/0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96) | |
+| 2026-12-06 | M0 0.8 | Guard batch (register `exactInputSingle` + whitelist SwapRouter02), vault txId 2, inner COMPLETED | [0x0747…c42c](https://sepolia.etherscan.io/tx/0x074758b7aafa01017787112b7408975f92ba0ea6427ecc8c8eea971f6a32c42c) | |
+| 2026-12-06 | M0 0.8 | Role batch (AGENT role + wallet + SIGN grants, BROADCASTER EXECUTE grant), vault txId 5, inner COMPLETED | [0x3560…3293](https://sepolia.etherscan.io/tx/0x3560e86a08f25a87065f8f8880dd059853078bf3f93b8791d38898efe8173293) | |
+| 2026-12-06 | M0 0.8 | **Blocked call**: agent-signed `exactInputSingle` to USDC (not whitelisted), reverted on-chain `TargetNotWhitelisted` | [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) | |
+| — | M0 0.8 | **Allowed swap**: NOT SENT. Vault has 0 WETH and 0 router allowance; inner simulation ends FAILED (see below) | — | |
 
 ## 0.7: WETH/USDC pool check (2026-12-06)
 
@@ -130,3 +134,73 @@ BATCH role  CREATE_ROLE(AGENT)+ADD_WALLET+ADD_FUNCTION_TO_ROLE
   gas  30,000,000 -> OK
   estimateGas       -> 4617803
 ```
+
+**Correction (2026-12-06, claude-code):** "OK" above means only that the *outer* call does not revert.
+EngineBlox does not revert the outer tx when the inner execution fails, so these simulations could not see
+inner failures. The 10M role batch was later sent twice and FAILED inside (below).
+
+## 0.8: spike, inner-failure diagnosis and result (2026-12-06)
+
+### All vault-01 EngineBlox records
+Command: `npx tsx scripts/vault-events.ts --blocks 2500` (read-only; the RPC caps `eth_getLogs` at 10 blocks per call).
+Every receipt below says `success`, including the FAILED ones. The inner status is only visible in `TransactionEvent`.
+
+| vault txId | Outer tx | Batch | Outer gas used / limit | Signed record gasLimit | Inner result |
+|---|---|---|---|---|---|
+| — | `0xfc19b794…a3a0b9b` | guard | 1,455,230 / 1,500,000 | — | outer **reverted** (out of gas, no record) |
+| 1 | [0xaf8f…7590](https://sepolia.etherscan.io/tx/0xaf8f112bd54e951c21e8d693bf5316828901075c572989339a25d0dee20a7590) | guard (4 actions incl. `balanceOf`) | 6,661,629 / 9,640,667 | 2,000,000 | **FAILED**, empty result |
+| 2 | [0x0747…c42c](https://sepolia.etherscan.io/tx/0x074758b7aafa01017787112b7408975f92ba0ea6427ecc8c8eea971f6a32c42c) | guard (register + whitelist) | 5,675,289 / 10,000,000 | 8,000,000 | COMPLETED |
+| 3 | [0x3b60…d12e](https://sepolia.etherscan.io/tx/0x3b6095912c6d45d494c50f4b263ca12bfb954d02f8abcbdd0602f3786654d12e) | role (5 actions) | 7,066,196 / 10,000,000 | 8,000,000 | **FAILED**, empty result |
+| 4 | [0x8cff…b4fa](https://sepolia.etherscan.io/tx/0x8cff8c8ec0f35a7cf45648d584a3515cac932174747e7d7d4da7701d99bdb4fa) | role (same 5 actions) | 7,066,195 / 10,000,000 | 8,000,000 | **FAILED**, empty result |
+| 5 | [0x3560…3293](https://sepolia.etherscan.io/tx/0x3560e86a08f25a87065f8f8880dd059853078bf3f93b8791d38898efe8173293) | role (same 5 actions) | 9,708,767 / 15,000,000 | 8,000,000 | **COMPLETED** |
+
+### Why txIds 1, 3, 4 failed (out of gas inside, not a logic error)
+- txId 1: the signed record gasLimit (2M) was below what the batch needs. Replaying the inner call from the vault
+  (`scripts/probe-batch.ts`) gives empty revert data at 2M and 3.3M, and OK at 4M and above.
+- txIds 3 and 4: all five actions are valid. The inner `executeRoleConfigBatch` replayed alone succeeds at the
+  pre-tx state, even capped at 8M. Re-running the whole signed outer tx with `eth_simulateV1` (which returns logs)
+  at the pre-tx block reproduces the failure exactly:
+  ```
+  npx tsx scripts/probe-batch.ts 0x8cff8c8ec0f35a7cf45648d584a3515cac932174747e7d7d4da7701d99bdb4fa --outer
+  outer sim   gas 10000000: call success gasUsed 7066195 inner statuses [PENDING -> FAILED]
+  outer sim   gas 15000000: call success gasUsed 9708765 inner statuses [PENDING -> COMPLETED]
+  outer sim   gas 30000000: call success gasUsed 9708765 inner statuses [PENDING -> COMPLETED]
+  ```
+  The full path needs ~9.7M, so 10M leaves the nested call short. CREATE_ROLE was not the failing action, and the
+  BROADCASTER grant was not already present: the whole batch rolled back.
+- Fix in `scripts/spike.ts`: role batch sent with 15M; before any send the script now simulates with
+  `eth_simulateV1` and refuses to send unless the inner status is COMPLETED at the exact send gas.
+
+### Setup read-back after txId 5
+Command: `npx tsx scripts/spike.ts verify`
+```
+whitelist   exactInputSingle SwapRouter02 PRESENT (1 target(s))
+schema      exactInputSingle REGISTERED bitmap=73
+agent role  wallet PRESENT (1 wallet(s))
+perm        AGENT exactInputSingle SIGN PRESENT
+perm        AGENT requestAndApprove SIGN PRESENT
+perm        BROADCASTER exactInputSingle EXECUTE PRESENT
+```
+
+### Blocked call (on-chain rejection)
+Command: `npx tsx scripts/spike.ts blocked --send` (agent-signed `exactInputSingle`, target USDC, manual 1M gas)
+```
+tx          0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48
+status      reverted
+gasUsed     119704
+revert      TargetNotWhitelisted
+```
+As expected (D4 finding), a guard rejection reverts the whole tx and leaves no EngineBlox record or event; the
+failed tx on Etherscan is the evidence.
+
+### Allowed swap: not sent
+Command: `npx tsx scripts/spike.ts allowed` (dry-run)
+```
+vault WETH  0 (need >= 100000000000000)
+allowance   0 (need >= 100000000000000)
+simulate    OK (outer call only)
+estimateGas 2437582 (outer only; can be below what the inner call needs)
+inner sim   gas 4875164: [PENDING -> FAILED]
+```
+Needs (1) WETH in vault-01 (owner, plan task 1.5) and (2) a vault WETH allowance for SwapRouter02, which must be
+set *through the vault* and depends on decision D3.

@@ -1,13 +1,13 @@
 # STATUS
 
-Last updated: 2026-12-06 by owner (M0 nearly complete: 0.1–0.7 done, 0.8 in progress, 0.9 not started)
+Last updated: 2026-12-06 by claude-code (0.8: setup done + blocked call on-chain; allowed swap blocked on WETH funding + D3. 0.9 done for what exists)
 Current milestone: M0 in progress
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
 |---|---|---|---|---|---|
 | Kick-off (ENS commit, faucets, hosting) | 1 | 22:35–22:50 | done (0.1 ENS registered, 0.2 wallets funded, 0.3 RPC and hosting configured) | yes | ENS on app.ens.domains (Sepolia); keys in `.env` (git-ignored) |
-| M0 tooling + spike | 1 | 22:35–00:35 | in progress: 0.1–0.7 done; 0.8 in progress (vault-01 deployed at `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C`; broadcaster authorized per `read-vault.ts`; guard batch already on-chain, whitelist PRESENT per `spike.ts verify`; role batch sent in tx `0x8cff8c8e…bdb4fa`: outer call succeeded, inner batch FAILED, AGENT role not created; failing action not yet identified; allowed and blocked calls not run); 0.9 not started | no | `docs/BLOXCHAIN_NOTES.md`, `docs/ADDRESSES.md`, `scripts/check-pool.ts`, `evidence/LOG.md` (0.7 section and quote addendum) |
+| M0 tooling + spike | 1 | 22:35–00:35 | in progress: 0.1–0.7 done; 0.8 half done (guard + role setup COMPLETED, blocked call reverted on-chain; **allowed swap not sent**: vault has 0 WETH and 0 allowance, allowance depends on D3); 0.9 done for the txs that exist | no (needs the allowed tx) | `evidence/LOG.md` (0.7, 0.8 diagnosis + result), blocked tx [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) |
 | M1 vault + allowlist | 1 | 00:35–02:05 | not started | | |
 | M2 ENS | 1 | 02:05–03:35 | not started | | |
 | M3 agent swap | 1 | 09:00–11:00 | not started | | |
@@ -32,13 +32,12 @@ Checkpoints: CP-A 00:35 · CP-B 03:35 · CP-C 11:00 · CP-D 14:30 · CP-E 16:30
 | 0.5 | Bloxchain contract and ABI notes | done, review pending | `docs/BLOXCHAIN_NOTES.md` |
 | 0.6 | Verify addresses on Sepolia Etherscan | done | Owner checked createx-v1.1.0 and Uniswap V3 Sepolia contracts. SwapRouter02, WETH, USDC still marked VERIFY in `docs/ADDRESSES.md` until the contract names are confirmed on Etherscan |
 | 0.7 | WETH/USDC pool check (fee tiers 500/3000/10000) | done | Liquidity and quotes confirmed on all three tiers (block 12279950). QuoterV2 `0xEd1f…2FB3` verified on Etherscan (source verified, name QuoterV2). Tier 3000 returns the most USDC for 0.001 WETH and is selected (D13-A). Output in `evidence/LOG.md` |
-| 0.8 | Spike: one allowed and one blocked call | in progress | Vault-01 deployed; guard batch reverted with empty revert data at `_validateBroadcaster`; broadcaster authorization check pending (`scripts/read-vault.ts`) |
-| 0.9 | Evidence log and FEEDBACK notes | not started | Waits for 0.8 transaction hashes |
+| 0.8 | Spike: one allowed and one blocked call | half done | Guard batch txId 2 and role batch txId 5 COMPLETED; `verify` all PRESENT. Earlier failures (txIds 1, 3, 4) were inner out-of-gas, diagnosed with `scripts/vault-events.ts` + `scripts/probe-batch.ts`; `spike.ts` now refuses to send unless the simulated inner status is COMPLETED. Blocked call reverted `TargetNotWhitelisted` (tx `0xb22e…4d48`). **Allowed swap not sent:** needs WETH in vault-01 and a vault→SwapRouter02 WETH allowance (D3) |
+| 0.9 | Evidence log and FEEDBACK notes | done (allowed tx pending) | `evidence/LOG.md` table + 0.8 section; `FEEDBACK.md` Bloxchain items 8–10 (silent inner failure, empty result data, gas-limit confusion) |
 
 ## Blockers
-- 0.8 **broadcaster mismatch ruled out (2026-12-06):** `read-vault.ts` shows `getBroadcasters()` = `0x0c04…cfb4`, which is the BROADCASTER wallet (MATCH). The 1.5M-gas revert is gas starvation (empty revert data): simulation succeeds at 10M/30M with `estimateGas` ≈ 5,624,264 (guard) / 4,617,803 (role). See `evidence/LOG.md` (0.8) and `scripts/simulate-guard-batch.ts`. No tx sent.
-- 0.8: the guard batch reverts at `_validateBroadcaster`. Confirm whether vault-01's broadcaster matches the `BROADCASTER_PRIVATE_KEY` wallet by running `scripts/read-vault.ts`.
-- 0.8: if the broadcaster does not match, vault-01 cannot accept batches from this wallet. Changing it or minting a replacement vault costs about 0.08–0.38 ETH in gas per mint, so decide before running anything. Needs a decision recorded in `docs/DECISIONS.md` first.
+- **0.8 allowed swap (closes M0):** (1) owner wraps ETH and sends ≥ 0.0001 WETH to vault-01 `0xc87A…468C` (plan task 1.5, pulled forward); (2) **D3 decision**: the vault's WETH allowance for SwapRouter02 must be set by the vault itself through the guard (D3-A: register `approve(address,uint256)`, whitelist WETH under it, give OWNER the sign permission, owner signs once). Not built until D3 is decided. Then: `npx tsx scripts/spike.ts allowed`, then `--send`.
+- Earlier blockers resolved: broadcaster mismatch ruled out; all "empty revert data" failures were out-of-gas (see `evidence/LOG.md` 0.8).
 - `docs/ADDRESSES.md`: rows for SwapRouter02, WETH, USDC, and vault-01 must be confirmed on Etherscan before the table is treated as verified.
 
 ## Open decisions
