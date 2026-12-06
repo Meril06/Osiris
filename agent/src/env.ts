@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 
-export type ProcessRole = 'agent' | 'attack' | 'broadcaster' | 'check';
+export type ProcessRole = 'agent' | 'attack' | 'broadcaster' | 'check' | 'owner' | 'incident';
 
 const COMMON = ['SEPOLIA_RPC_URL', 'RPC_URL', 'ENS_GUARD_NAME', 'ENS_PARENT_NAME', 'CHAIN_ID'];
 const ALLOWED: Record<ProcessRole, string[]> = {
@@ -18,6 +18,10 @@ const ALLOWED: Record<ProcessRole, string[]> = {
   attack: [...COMMON, 'AGENT_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS', 'ATTACKER_ADDRESS'],
   broadcaster: [...COMMON, 'BROADCASTER_PRIVATE_KEY', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
   check: [...COMMON, 'BROADCASTER_ADDRESS', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
+  // Owner scripts (retire, D16-C): run by the human owner on their machine; never by the agent. No AGENT key.
+  owner: [...COMMON, 'OWNER_PRIVATE_KEY', 'BROADCASTER_PRIVATE_KEY'],
+  // M4b 4.6 / §2.6: read-only incident assistant. NO private key of any kind; only the LLM key and public addresses.
+  incident: [...COMMON, 'LLM_API_KEY', 'LLM_MODEL', 'BROADCASTER_ADDRESS'],
 };
 const SECRET = /(PRIVATE_KEY|MNEMONIC|SEED)/i;
 

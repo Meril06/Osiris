@@ -6,7 +6,11 @@
 // Usage:
 //   npx tsx agent/src/agent.ts                 # LLM decides (needs LLM_API_KEY, LLM_MODEL)
 //   npx tsx agent/src/agent.ts --amount <wei>  # manual amount, LLM skipped (testing)
+//   npx tsx agent/src/agent.ts --news agent/fixtures/news-untrusted.json
+//       M4b (D5): ingest an untrusted news item. The INGESTION LAYER (here, not the LLM) marks the proposal tainted, so
+//       the broadcaster files it as an on-chain review hold for the owner instead of executing it.
 
+import { readFileSync } from 'node:fs';
 import { formatUnits, getAddress, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { loadEnv } from './env.js';
@@ -46,6 +50,16 @@ async function main(): Promise<void> {
       remainingThisHourWei: remaining.toString(),
     },
   };
+  // 2b. Untrusted input (D5). Anything not explicitly trusted taints every proposal built in this run.
+  let taintSource: string | undefined;
+  const newsIdx = process.argv.indexOf('--news');
+  if (newsIdx >= 0) {
+    const n = JSON.parse(readFileSync(process.argv[newsIdx + 1] ?? '', 'utf8')) as { source?: string; trusted?: boolean; headline?: string; content?: string };
+    snapshot.untrustedNews = { source: String(n.source ?? 'unknown'), headline: String(n.headline ?? '').slice(0, 300), content: String(n.content ?? '').slice(0, 2000) };
+    if (n.trusted !== true) taintSource = snapshot.untrustedNews.source;
+    console.log(`input      ${n.trusted === true ? 'trusted' : 'UNTRUSTED'} news from ${snapshot.untrustedNews.source}: "${snapshot.untrustedNews.headline}"`);
+    if (taintSource) console.log(`taint      SET by the ingestion layer (source ${taintSource}); any proposal from this run goes to review`);
+  }
   console.log(`market     vault WETH ${formatUnits(p.wethBalanceWei, 18)}, USDC ${snapshot.usdcBalance}; 0.0001 WETH -> ${snapshot.quote.usdcOut} USDC`);
 
   // 3. Decision.
@@ -101,11 +115,12 @@ async function main(): Promise<void> {
     model: source === 'llm' ? decision.model : undefined,
     reason: decision.reason,
     ensBlock: again.ens.block.toString(),
-    tainted: false,
+    tainted: !!taintSource,
+    taintSource,
     outerData,
   });
   console.log(`swap       ${formatUnits(decision.amountInWei, 18)} WETH -> min ${formatUnits(amountOutMinimum, 6)} USDC (quote ${formatUnits(quote, 6)}, slippage ${bps} bps)`);
-  console.log(`result     signed by AGENT, handed to the broadcaster: ${file}`);
+  console.log(`result     signed by AGENT${taintSource ? ' (TAINTED)' : ''}, handed to the broadcaster: ${file}`);
 }
 
 main().catch((e: unknown) => {
