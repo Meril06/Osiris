@@ -37,6 +37,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | FEEDBACK.md (Bloxchain section: 7 friction items) | free-pi | Assisted | pending | 2026-12-05 |
 | scripts/read-vault.ts (read-only vault role check) | free-pi | Generated | pending | 2026-12-06 |
 | scripts/simulate-guard-batch.ts (read-only guard/role batch gas simulation) | free-pi | Generated | pending | 2026-12-06 |
+| scripts/spike.ts (M0 spike: guard/role/verify/allowed/blocked, dry-run by default, --send to submit) | free-pi | Generated | pending | 2026-12-06 |
 | evidence/LOG.md (0.8 vault-01 role check), STATUS.md + docs/DECISIONS.md (broadcaster mismatch ruled out) | free-pi | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
