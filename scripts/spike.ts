@@ -90,6 +90,10 @@ const AGENT_ROLE = keccak256(stringToHex('AGENT'));
 // keccak helper. Compute the role hash directly from the name (EngineBlox: keccak256(bytes(name))).
 const BROADCASTER_ROLE = keccak256(stringToHex('BROADCASTER_ROLE'));
 const GAS_CONFIG = 10_000_000n; // config batches (unused gas refunded)
+// Role batch: 10M leaves the inner executeRoleConfigBatch out of gas (inner FAILED, empty result, receipt
+// still "success"; vault-01 txIds 3 and 4). eth_simulateV1 of the same signed tx: 10M -> FAILED,
+// 15M -> COMPLETED with gasUsed 9,708,765. See evidence/LOG.md (0.8 diagnosis).
+const GAS_ROLE = 15_000_000n;
 const BLOCKED_GAS = 1_000_000n; // manual gas for the deliberately-failing send
 
 const guardControllerAbi = guardControllerAbiJson as unknown as Abi;
@@ -324,18 +328,34 @@ async function buildExecution(ctx: Ctx, target: Address): Promise<Hex> {
 
 // ----------------------------------------------------------------------------- send / simulate
 
-async function preflightBalances(ctx: Ctx): Promise<void> {
+async function preflightBalances(ctx: Ctx, sendGas: bigint): Promise<void> {
   const [broadcasterBal, ownerBal, gasPrice] = await Promise.all([
     ctx.client.getBalance({ address: ctx.broadcaster }),
     ctx.client.getBalance({ address: ctx.owner }),
     ctx.client.getGasPrice(),
   ]);
-  const worst = GAS_CONFIG * gasPrice;
+  const worst = sendGas * gasPrice;
   console.log(`BROADCASTER balance ${formatEther(broadcasterBal)} ETH`);
   console.log(`OWNER       balance ${formatEther(ownerBal)} ETH`);
   console.log(`gasPrice    ${formatGwei(gasPrice)} gwei`);
-  console.log(`worst case  10,000,000 gas = ${formatEther(worst)} ETH`);
-  if (broadcasterBal < worst) fail('broadcaster cannot cover 10M gas at the current price');
+  console.log(`worst case  ${sendGas} gas = ${formatEther(worst)} ETH`);
+  if (broadcasterBal < worst) fail(`broadcaster cannot cover ${sendGas} gas at the current price`);
+}
+
+// A mined tx is not a successful one: an inner failure (e.g. out of gas inside the guarded call) does not
+// revert the outer tx, and eth_call/estimateGas only see the outer call. eth_simulateV1 returns logs, so
+// the inner TxStatus can be checked at the exact gas limit that will be sent.
+async function innerStatuses(ctx: Ctx, data: Hex, gas: bigint): Promise<string[]> {
+  const [block] = await ctx.client.simulateBlocks({
+    blocks: [{ calls: [{ account: ctx.broadcaster, to: ctx.vault, data, gas }] }],
+  });
+  const call = block?.calls[0];
+  if (!call || call.status !== 'success') return ['OUTER_REVERT'];
+  const events = parseEventLogs({ abi: ENGINE_BLOX_EVENTS_ABI as unknown as Abi, logs: call.logs ?? [], strict: false }) as unknown as Array<{
+    eventName: string;
+    args: Record<string, unknown>;
+  }>;
+  return events.filter((e) => e.eventName === 'TransactionEvent').map((e) => txStatusName(Number(e.args.status)));
 }
 
 function printReceipt(hash: Hex, receipt: TransactionReceipt): void {
@@ -401,13 +421,21 @@ async function runStage(ctx: Ctx, stage: Stage, data: Hex, gas: bigint): Promise
     if (ctx.send) fail('estimateGas failed');
     return;
   }
-  console.log(`simulate    OK`);
-  console.log(`estimateGas ${est}`);
+  console.log(`simulate    OK (outer call only)`);
+  console.log(`estimateGas ${est} (outer only; can be below what the inner call needs)`);
+  const sendGas = stage === 'allowed' ? est * 2n : gas;
+  const statuses = await innerStatuses(ctx, data, sendGas);
+  const inner = statuses[statuses.length - 1] ?? 'NONE';
+  console.log(`inner sim   gas ${sendGas}: [${statuses.join(' -> ')}]`);
+  if (inner !== 'COMPLETED') {
+    if (ctx.send) fail(`inner execution would end ${inner} at gas ${sendGas}; not sending`);
+    console.log(`WARNING     inner execution would end ${inner} at gas ${sendGas}`);
+    return;
+  }
   if (!ctx.send) return;
 
-  await preflightBalances(ctx);
+  await preflightBalances(ctx, sendGas);
   if (!ctx.broadcasterKey) fail('BROADCASTER_PRIVATE_KEY required to send');
-  const sendGas = stage === 'allowed' ? est * 2n : gas;
   const wallet = createWalletClient({ account: privateKeyToAccount(ctx.broadcasterKey), chain: sepolia, transport: http(rpcUrlOf(ctx)) });
   const hash = await wallet.sendTransaction({ to: ctx.vault, data, gas: sendGas });
   const receipt = await ctx.client.waitForTransactionReceipt({ hash });
@@ -562,7 +590,7 @@ async function main(): Promise<void> {
       await runStage(ctx, 'guard', await buildGuard(ctx), GAS_CONFIG);
       break;
     case 'role':
-      await runStage(ctx, 'role', await buildRole(ctx, await agentRoleExists(client, vault, broadcaster)), GAS_CONFIG);
+      await runStage(ctx, 'role', await buildRole(ctx, await agentRoleExists(client, vault, broadcaster)), GAS_ROLE);
       break;
     case 'verify':
       await runVerify(ctx);
