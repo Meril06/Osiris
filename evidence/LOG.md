@@ -319,18 +319,30 @@ that needs D17 and M4b. **M1 exit test passed** (read-back 13/13, policy 6/6).
 
 ## M2: ENS read path and 2.5 findings (2026-12-06)
 
-No transactions. `npm run ens:check` (read-only, block 12281855), before the owner's ENS writes (2.1–2.3):
-```
-guard.osiris.eth  (Sepolia, block 12281855, read live, no cache)
-  ETH address     (not set)
-  max_trade       (not set)
-  ...
-RESULT: FAIL (vault address or max_trade not resolvable yet)
-```
-The empty result was checked: the Universal Resolver returns resolver `0x20df…Cc41` (ENSv2 PermissionedResolver proxy,
-implementation `0x115e…2b2C`) for `osiris.eth` and no resolver for an unregistered name, so the read path works and
-the records are simply not set. ERC-8004 IdentityRegistry `0x8004A818…BD9e` has code on Sepolia (`AgentIdentity`/`AGENT`).
-The M2 exit test is re-run after the owner completes 2.1–2.3.
+### ENS setup transactions (Sepolia, 2026-12-06, OWNER wallet)
+
+**Registration (osiris.eth)**
+- Register osiris.eth: `0x075f7ee0fcaaccb8107bf6556ac6b408fae8003c1e0726b46c9e5b9bacdfd56b` (block 12279427, Success). Minted the name to the OWNER wallet and created resolver `0x20df40F0…Cc41`. Paid in USDC (about 8.0 USDC).
+
+**Subnames (registered under osiris.eth)**
+- Register guard.osiris.eth: `0x648648709eed6c72fddb1e82847342124fbbcd8c6ceb4e32317ad107f70e6a88` (block 12281901)
+- Register vault-01.osiris.eth: `0xe8a4cbd76d60686298bfdb58417c9456a5c2cf1e39e6b2c53c2b474b86d2c68b` (block 12281917)
+
+**Subregistry (osiris.eth, ENSv2)**
+- Deploy Proxy (registry `0xEC5F002A…Bcc043d2F`): `0x655ee838ae…` (block 12281893). Full hash still needed.
+- Set Parent: `0xa72879aed8…` (block 12281894). Full hash still needed.
+- Set Subregistry: `0x751c64d77a…` (block 12281895). Full hash still needed.
+
+**Name records (Set Text, resolver `0x20df40F0…Cc41`)**
+- `0x61e34a639ef5f07fc985d5e0609dc8dc9385d2e9c52adeedab8b1fb136c59ca2` (block 12281999)
+- `0x87df90298837944065a35eba6fbcb551fec86fe98445c313254d70ba76075a7e` (block 12281992)
+- `0x7e7b8c181e4a846b6db1bbebae5cee34ec69dd543b6b5edf9a0192badaaebb9c` (block 12281989)
+- `0x94bafde243fea39d43ef1dc8c0da0d9ce4c9ef5054ed3ed8efa7039a18977104` (block 12281979)
+
+**Other name registrations (Redeem)**
+- `0xf2f0e68d118bf0a74c01f37416f8158153830ce4e659736859a48aedd9de14ff` (block 12281936, Redeem Delegations, Success)
+- `0x242287ace3280661312811a40c42de7106aa80ab9adaad4ae06729733f3a73e0` (block 12281960)
+- `0x414b621e0576f41ddc244598cd5ac236fa138c24c4fbb0bba7d544cc0236451a` (block 12281973)
 
 ## M2 exit test passed (2026-12-06)
 The owner set the ENS records (tasks 2.1–2.3) in the Sepolia ENS app. `npm run ens:check` (read-only, block 12282042):

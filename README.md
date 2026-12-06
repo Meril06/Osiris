@@ -113,6 +113,3 @@ AI tools helped build this project. Full file-level disclosure: [AI_USAGE.md](AI
 
 ## Feedback
 Partner feedback: [FEEDBACK.md](FEEDBACK.md).
-
-## License
-MIT — see [LICENSE](LICENSE). Unaudited hackathon code; see [SECURITY.md](SECURITY.md).
