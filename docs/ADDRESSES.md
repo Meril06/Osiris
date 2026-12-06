@@ -1,34 +1,38 @@
-# Addresses — Ethereum Sepolia (chain id 11155111)
+# Addresses: Ethereum Sepolia (chain id 11155111)
 
-All rows are **UNVERIFIED** until you check them on https://sepolia.etherscan.io (contract code present, name matches) and fill "Verified by".
+Status key:
+- **VERIFIED (owner)**: checked on sepolia.etherscan.io by the owner. Code present and name matches.
+- **VERIFY**: still needs a check on Etherscan or the Uniswap deployments page before it can be relied on.
+- **UNVERIFIED**: not yet checked.
 
-| Contract | Address | Source | Status / verified by |
+| Contract | Address | Source | Status |
 |---|---|---|---|
-| Bloxchain BasicFactory | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED |
-| Bloxchain BasicAccount | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED (clone template in createx-v1.1.0; implementation vs clone: VERIFY) |
-| Bloxchain EngineBlox | `0x3500b5a7b73d691b32cec7bb7346dc16e78808a3` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED |
-| Bloxchain SecureOwnableDefinitions | `0x45daf8a1ad56f9d6095df38e562dddcdbc2652e7` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED |
-| Bloxchain RuntimeRBACDefinitions | `0xebf95ea80e5a5576f49b1458babbe5694e01c895` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED |
-| Bloxchain GuardControllerDefinitions | `0xc3978841885f8c6f7b408b7264c63842d66d0b2c` | `docs/BLOXCHAIN_NOTES.md` §1 (from `official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED |
-| Uniswap v3 SwapRouter02 | `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` | Your brief; matches third-party recipe | VERIFIED |
-| Uniswap v3 Factory | `0x0227628f3F023bb0B980b67D528571c95c6DaC1c` | QuickNode Sepolia guide | VERIFIED |
-| Uniswap v3 QuoterV2 | TODO(me) | Uniswap deployments page | UNVERIFIED |
-| WETH | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` | Common Sepolia WETH9 | VERIFIED |
-| USDC | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | Circle Sepolia USDC | VERIFIED |
-| ENS (Sepolia) | Use https://sepolia.app.ens.domains and the ENSv2 deployments page | docs.ens.domains | UNVERIFIED |
+| Bloxchain BasicFactory | `0xd0b7fb73518a6f02a06213c909ecb9f410c48da8` | `docs/BLOXCHAIN_NOTES.md` §1 (`official-deployed-addresses.json`, catalog `createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
+| Bloxchain BasicAccount (clone template) | `0xcd82b509a099b69e612ebc8c20bbe9f900b17402` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6). VERIFY: whether this is the implementation or the clone template |
+| Bloxchain EngineBlox | `0x3500b5a7b73d691b32cec7bb7346dc16e78808a3` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
+| Bloxchain SecureOwnableDefinitions | `0x45daf8a1ad56f9d6095df38e562dddcdbc2652e7` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
+| Bloxchain RuntimeRBACDefinitions | `0xebf95ea80e5a5576f49b1458babbe5694e01c895` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
+| Bloxchain GuardControllerDefinitions | `0xc3978841885f8c6f7b408b7264c63842d66d0b2c` | `docs/BLOXCHAIN_NOTES.md` §1 (`createx-v1.1.0`) | VERIFIED (owner, task 0.6) |
+| Uniswap v3 Factory | `0x0227628f3F023bb0B980b67D528571c95c6DaC1c` | QuickNode Sepolia guide; used in `check:pool` run | VERIFIED (owner, task 0.6: "Uniswap V3 Sepolia contracts") |
+| Uniswap v3 SwapRouter02 | `0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E` | Project brief | VERIFY: a public repo labels this address "UniversalRouter"; `BLOXCHAIN_NOTES.md` says it is unconfirmed. `check:pool` confirmed `factory()` and `WETH9()` match, but check the contract name on Etherscan and the Uniswap deployments page |
+| Uniswap v3 QuoterV2 | `0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3` | Uniswap Sepolia reference list; used in 0.7 quote run (block 12279950) | VERIFIED (owner): verified source on Etherscan, name QuoterV2; quote method "Quote Exact Input" seen in transaction history |
+| WETH | `0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14` | Common Sepolia WETH9; used in `check:pool` run | VERIFY: pool check confirmed code present and 18 decimals, but confirm the token name on Etherscan |
+| USDC | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | Circle Sepolia USDC; used in `check:pool` run | VERIFY: pool check confirmed code present and 6 decimals, but confirm the token name on Etherscan |
+| ENS (Sepolia) | Use https://sepolia.app.ens.domains and the ENSv2 deployments page | docs.ens.domains | UNVERIFIED (needed for M2, not M0) |
 
-Official Bloxchain list: https://github.com/PracticalParticle/Bloxchain-Protocol/blob/main/official-deployed-addresses.json — re-check it in M0; it wins over this table.
+Official Bloxchain list: https://github.com/PracticalParticle/Bloxchain-Protocol/blob/main/official-deployed-addresses.json. Re-check it before M2; it takes precedence over this table.
 
-The six Bloxchain rows were updated on 2026-12-05 under decision D19 (approved by the owner) from catalog `createx-v1.1.0`; the previous addresses came from the archived catalog `createx-v1`. Every address was copied verbatim from `docs/BLOXCHAIN_NOTES.md` §1 and no row has been verified — the owner checks each on Sepolia Etherscan and fills "Status". No address was missing from that file, so there is no TODO in the Bloxchain rows.
-
-`docs/BLOXCHAIN_NOTES.md` does **not** contradict the Uniswap SwapRouter02, WETH or USDC rows, so they are unchanged. Its only comment on them is that the contract at the SwapRouter02 address is still unconfirmed to be SwapRouter02 (task 0.6, VERIFY IN M0).
+D19 (approved 2026-12-05): the six Bloxchain rows were updated from catalog `createx-v1.1.0`. The previous addresses came from the archived catalog `createx-v1`.
 
 ## Project addresses (fill as you deploy)
-| Item | Address | Tx |
-|---|---|---|
-| OWNER (human) | TODO(me) | — |
-| BROADCASTER (bot) | TODO(me) | — |
-| AGENT (bot) | TODO(me) | — |
-| vault-01 | TODO(me) | TODO(me) |
-| vault-02 | TODO(me) | TODO(me) |
-| ATTACKER (demo) | TODO(me) | — |
+
+| Item | Address | Tx | Status |
+|---|---|---|---|
+| OWNER (human) | TODO(owner) | none | Public address only; never paste a key |
+| BROADCASTER (bot) | TODO(owner) | none | Public address only |
+| AGENT (bot) | TODO(owner) | none | Public address only |
+| vault-01 | `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C` | deploy tx `0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96` | Deployed (owner). VERIFY on Etherscan: creator is the OWNER address and the tx succeeded |
+| vault-02 | TODO | TODO | Not deployed (M6) |
+| ATTACKER (demo) | TODO(owner) | none | Not created |
+
+Note: the vault-01 broadcaster authorization check (`scripts/read-vault.ts`) is still pending. See `STATUS.md` blockers.
