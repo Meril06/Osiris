@@ -41,6 +41,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | evidence/LOG.md (0.8 vault-01 role check), STATUS.md + docs/DECISIONS.md (broadcaster mismatch ruled out) | free-pi | Assisted | pending | 2026-12-06 |
 | scripts/vault-events.ts, scripts/probe-batch.ts, scripts/trace-tx.ts (read-only diagnosis tools) | claude-code | Generated | pending | 2026-12-06 |
 | scripts/spike.ts (role batch gas 15M; inner-status pre-send check via eth_simulateV1) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/spike.ts (D3-A stages approve-guard / approve-role / approve; verify checks for approve), docs/DECISIONS.md (D3 approved), evidence/LOG.md + STATUS.md (M0 closed) | claude-code | Assisted | pending | 2026-12-06 |
 | evidence/LOG.md (0.8 diagnosis + result), FEEDBACK.md (Bloxchain items 8–10), STATUS.md (0.8/0.9) | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets

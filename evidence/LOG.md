@@ -8,7 +8,10 @@ Append after every milestone. Screenshots go in `evidence/` as `M<n>-<short-name
 | 2026-12-06 | M0 0.8 | Guard batch (register `exactInputSingle` + whitelist SwapRouter02), vault txId 2, inner COMPLETED | [0x0747…c42c](https://sepolia.etherscan.io/tx/0x074758b7aafa01017787112b7408975f92ba0ea6427ecc8c8eea971f6a32c42c) | |
 | 2026-12-06 | M0 0.8 | Role batch (AGENT role + wallet + SIGN grants, BROADCASTER EXECUTE grant), vault txId 5, inner COMPLETED | [0x3560…3293](https://sepolia.etherscan.io/tx/0x3560e86a08f25a87065f8f8880dd059853078bf3f93b8791d38898efe8173293) | |
 | 2026-12-06 | M0 0.8 | **Blocked call**: agent-signed `exactInputSingle` to USDC (not whitelisted), reverted on-chain `TargetNotWhitelisted` | [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) | |
-| — | M0 0.8 | **Allowed swap**: NOT SENT. Vault has 0 WETH and 0 router allowance; inner simulation ends FAILED (see below) | — | |
+| 2026-12-06 | M0 0.8 (D3-A) | Approve guard batch: register `approve(address,uint256)`, whitelist WETH only. vault txId 6, inner COMPLETED | [0x74f8…5751](https://sepolia.etherscan.io/tx/0x74f8850539c406b25b01fce9c77b4962a38e43b07efb57af9508493d30225751) | |
+| 2026-12-06 | M0 0.8 (D3-A) | Approve role batch: OWNER SIGN + BROADCASTER EXECUTE on approve; AGENT none. vault txId 7, inner COMPLETED | [0xa8f9…653c](https://sepolia.etherscan.io/tx/0xa8f97c0f78a7f18b4c5074f40389e6299296dd21cc17cf8b94ece10bb8b9653c) | |
+| 2026-12-06 | M0 0.8 (D3-A) | Owner-signed `WETH.approve(SwapRouter02, 0.01 WETH)` through the vault. vault txId 8, inner COMPLETED | [0xabe5…f698](https://sepolia.etherscan.io/tx/0xabe5e871282057e0fba4e70781aa297c7a256804bcd032ca4ab1ba2c4c2bf698) | |
+| 2026-12-06 | M0 0.8 | **Allowed swap**: agent-signed `exactInputSingle` 0.0001 WETH → 4.668596 USDC via SwapRouter02 (fee 3000), recipient = vault. vault txId 9, inner COMPLETED | [0x3f8b…6156](https://sepolia.etherscan.io/tx/0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156) | |
 
 ## 0.7: WETH/USDC pool check (2026-12-06)
 
@@ -204,3 +207,37 @@ inner sim   gas 4875164: [PENDING -> FAILED]
 ```
 Needs (1) WETH in vault-01 (owner, plan task 1.5) and (2) a vault WETH allowance for SwapRouter02, which must be
 set *through the vault* and depends on decision D3.
+
+### Allowed swap: done (after funding + D3-A, 2026-12-06)
+Owner funded vault-01 with 0.01 WETH. D3-A approved by owner and built as `spike.ts` stages `approve-guard`,
+`approve-role`, `approve` (each dry-run first; each inner COMPLETED, vault txIds 6, 7, 8).
+The allowance is bounded to the vault's WETH balance (0.01 WETH), not unlimited.
+
+`npx tsx scripts/spike.ts verify` after the approval:
+```
+whitelist   exactInputSingle SwapRouter02 PRESENT (1 target(s))
+schema      exactInputSingle REGISTERED bitmap=73
+agent role  wallet PRESENT (1 wallet(s))
+perm        AGENT exactInputSingle SIGN PRESENT
+perm        AGENT requestAndApprove SIGN PRESENT
+perm        BROADCASTER exactInputSingle EXECUTE PRESENT
+whitelist   approve WETH PRESENT (1 target(s))
+perm        OWNER approve SIGN PRESENT
+perm        BROADCASTER approve EXECUTE PRESENT
+perm        AGENT approve SIGN (must be ABSENT) ABSENT
+allowance   vault -> SwapRouter02: 10000000000000000 wei WETH
+```
+
+`npx tsx scripts/spike.ts allowed --send`:
+```
+inner sim   gas 5197528: [PENDING -> COMPLETED]
+tx          0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156
+status      success
+gasUsed     2193921
+TransactionEvent txId=9 status=PENDING
+TransactionEvent txId=9 status=COMPLETED
+```
+Balances after (read-only): vault WETH 0.0099, vault USDC 4.668596, router allowance 0.0099.
+
+**M0 exit test passed:** one allowed (txId 9, `0x3f8b…6156`) and one rejected (`0xb22e…4d48`, `TargetNotWhitelisted`)
+Bloxchain tx on Sepolia.

@@ -1,14 +1,14 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (0.8: setup done + blocked call on-chain; allowed swap blocked on WETH funding + D3. 0.9 done for what exists)
-Current milestone: M0 in progress
+Last updated: 2026-12-06 by claude-code (M0 done: allowed swap txId 9 + blocked call on-chain; D3-A approved and built)
+Current milestone: M1 next (M0 done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
 |---|---|---|---|---|---|
 | Kick-off (ENS commit, faucets, hosting) | 1 | 22:35–22:50 | done (0.1 ENS registered, 0.2 wallets funded, 0.3 RPC and hosting configured) | yes | ENS on app.ens.domains (Sepolia); keys in `.env` (git-ignored) |
-| M0 tooling + spike | 1 | 22:35–00:35 | in progress: 0.1–0.7 done; 0.8 half done (guard + role setup COMPLETED, blocked call reverted on-chain; **allowed swap not sent**: vault has 0 WETH and 0 allowance, allowance depends on D3); 0.9 done for the txs that exist | no (needs the allowed tx) | `evidence/LOG.md` (0.7, 0.8 diagnosis + result), blocked tx [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) |
-| M1 vault + allowlist | 1 | 00:35–02:05 | not started | | |
+| M0 tooling + spike | 1 | 22:35–00:35 | **done**: 0.1–0.9 done (Foundry deferred) | yes | `evidence/LOG.md` (0.7, 0.8); allowed swap [0x3f8b…6156](https://sepolia.etherscan.io/tx/0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156); blocked [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) |
+| M1 vault + allowlist | 1 | 00:35–02:05 | not started; already done on vault-01 via the spike (D18-A not yet formally approved): 1.1 vault, 1.2 AGENT role, 1.3 allowlist, 1.4 approval (D3-A), 1.5 funding. Remaining: 1.6 D1/D2 choice, `scripts/setup-vault.ts` / `read-vault.ts` per plan | | |
 | M2 ENS | 1 | 02:05–03:35 | not started | | |
 | M3 agent swap | 1 | 09:00–11:00 | not started | | |
 | M4a blocked tx | 1 | 11:00–12:00 | not started | | |
@@ -32,12 +32,12 @@ Checkpoints: CP-A 00:35 · CP-B 03:35 · CP-C 11:00 · CP-D 14:30 · CP-E 16:30
 | 0.5 | Bloxchain contract and ABI notes | done, review pending | `docs/BLOXCHAIN_NOTES.md` |
 | 0.6 | Verify addresses on Sepolia Etherscan | done | Owner checked createx-v1.1.0 and Uniswap V3 Sepolia contracts. SwapRouter02, WETH, USDC still marked VERIFY in `docs/ADDRESSES.md` until the contract names are confirmed on Etherscan |
 | 0.7 | WETH/USDC pool check (fee tiers 500/3000/10000) | done | Liquidity and quotes confirmed on all three tiers (block 12279950). QuoterV2 `0xEd1f…2FB3` verified on Etherscan (source verified, name QuoterV2). Tier 3000 returns the most USDC for 0.001 WETH and is selected (D13-A). Output in `evidence/LOG.md` |
-| 0.8 | Spike: one allowed and one blocked call | half done | Guard batch txId 2 and role batch txId 5 COMPLETED; `verify` all PRESENT. Earlier failures (txIds 1, 3, 4) were inner out-of-gas, diagnosed with `scripts/vault-events.ts` + `scripts/probe-batch.ts`; `spike.ts` now refuses to send unless the simulated inner status is COMPLETED. Blocked call reverted `TargetNotWhitelisted` (tx `0xb22e…4d48`). **Allowed swap not sent:** needs WETH in vault-01 and a vault→SwapRouter02 WETH allowance (D3) |
-| 0.9 | Evidence log and FEEDBACK notes | done (allowed tx pending) | `evidence/LOG.md` table + 0.8 section; `FEEDBACK.md` Bloxchain items 8–10 (silent inner failure, empty result data, gas-limit confusion) |
+| 0.8 | Spike: one allowed and one blocked call | **done**: allowed swap txId 9 `0x3f8b…6156` (0.0001 WETH → 4.668596 USDC, inner COMPLETED) after owner funding (0.01 WETH) and D3-A approval (txIds 6–8) | Guard batch txId 2 and role batch txId 5 COMPLETED; `verify` all PRESENT (AGENT has no approve permission). Earlier failures (txIds 1, 3, 4) were inner out-of-gas, diagnosed with `scripts/vault-events.ts` + `scripts/probe-batch.ts`; `spike.ts` now refuses to send unless the simulated inner status is COMPLETED. Blocked call reverted `TargetNotWhitelisted` (tx `0xb22e…4d48`). After the swap: vault 0.0099 WETH, 4.668596 USDC, allowance 0.0099 WETH |
+| 0.9 | Evidence log and FEEDBACK notes | done | `evidence/LOG.md` table + 0.8 section; `FEEDBACK.md` Bloxchain items 8–10 (silent inner failure, empty result data, gas-limit confusion) |
 
 ## Blockers
-- **0.8 allowed swap (closes M0):** (1) owner wraps ETH and sends ≥ 0.0001 WETH to vault-01 `0xc87A…468C` (plan task 1.5, pulled forward); (2) **D3 decision**: the vault's WETH allowance for SwapRouter02 must be set by the vault itself through the guard (D3-A: register `approve(address,uint256)`, whitelist WETH under it, give OWNER the sign permission, owner signs once). Not built until D3 is decided. Then: `npx tsx scripts/spike.ts allowed`, then `--send`.
-- Earlier blockers resolved: broadcaster mismatch ruled out; all "empty revert data" failures were out-of-gas (see `evidence/LOG.md` 0.8).
+- None for M0. Router allowance is bounded to 0.01 WETH (now 0.0099 left); re-run `spike.ts approve` (owner-signed) after funding more.
+- Earlier blockers resolved (allowed swap: funded + D3-A, 2026-12-06): broadcaster mismatch ruled out; all "empty revert data" failures were out-of-gas (see `evidence/LOG.md` 0.8).
 - `docs/ADDRESSES.md`: rows for SwapRouter02, WETH, USDC, and vault-01 must be confirmed on Etherscan before the table is treated as verified.
 
 ## Open decisions
@@ -45,4 +45,5 @@ D0–D14 plus D16–D20 in `docs/DECISIONS.md`.
 - D19: approved 2026-12-05 by owner.
 - D13: option A selected (fee tier 3000), recorded 2026-12-06. Quote data now complete.
 - D7: pending owner approval. A one-transaction retire is impossible (A1 NOT FOUND), so the minimum is two transactions, which conflicts with CLAUDE.md §2.7(a).
-- D16, D17, D18, D20: recommended options only, not yet approved.
+- D3: option A approved 2026-12-06 by owner; built and on-chain (vault txIds 6–8).
+- D16, D17, D18, D20: recommended options only, not yet approved. Note: the spike already used vault-01 as the real vault (D18-A in practice); please approve or reject D18 formally.
