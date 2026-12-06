@@ -48,4 +48,6 @@ D0–D14 plus D16–D20 in `docs/DECISIONS.md`.
 - D3: option A approved 2026-12-06 by owner; built and on-chain (vault txIds 6–8).
 - D1, D2: option B approved 2026-12-06 by owner; built in M1 1.6 (off-chain broadcaster check).
 - D18: option A approved 2026-12-06 by owner (vault-01 = spike account).
-- D16, D17, D20: recommended options only, not yet approved. D17 decides who files a HOLD on-chain (needed for M4b; until then a HOLD is not submitted).
+- D17: option A approved 2026-12-06 by owner (broadcaster files holds; built in M4b).
+- D20: option A approved 2026-12-06 by owner (M4a injection hits a non-allowlisted target → on-chain revert).
+- D16: recommended option only, not yet approved. D10, D11, D14: open (see M2/M3).

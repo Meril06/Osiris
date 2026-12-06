@@ -39,6 +39,7 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 | 2026-12-06 | M0 spike | Items 8–10: three vault txs "succeeded" with inner FAILED and empty result data; root cause was gas at two levels (signed record limit, outer tx limit); fixed by checking inner status with `eth_simulateV1` before sending. |
 | 2026-12-06 | M0 close | Item 11: D3-A vault approval took three owner txs (register approve + whitelist WETH, role grants, approve). The allowed swap then completed first time (txId 9). |
 | 2026-12-06 | M1 | Items 12–13. The vault's config can be listed in full (`getSupportedRoles` / `getSupportedFunctions` / `getFunctionWhitelistTargets` / `getActiveRolePermissions`), which made a 13-check read-back easy. But most of those views are role-gated, and swap records carry no timestamp. Option B (no on-chain amount/recipient rule, item 5) cost us an off-chain policy module in the broadcaster. |
+| 2026-12-06 | M3 | The agent signs and the broadcaster submits: this split worked cleanly for an LLM agent (the agent never needs ETH or a submit key). `TxExecutionResult` returned the router's `amountOut` (`0x473cb4` = 4.668596 USDC), so the result is provable from vault events alone. We still had to simulate with `eth_simulateV1` before sending (item 8). Swap: vault txId 10, tx `0xbd7c…84db`. |
 | 2026-12-0_ __:__ | M5 | TODO(me) |
 | 2026-12-0_ __:__ | M6 | TODO(me) |
 
@@ -51,15 +52,15 @@ Notes written during the build (2 minutes after each integration). Submitted to 
 | Date / time | Milestone | Note |
 |---|---|---|
 | 2026-12-06 | M0 | Pool check on all three tiers with QuoterV2; tier 3000 selected; allowed swap via vault completed (0.0001 WETH → 4.668596 USDC, tx `0x3f8b…6156`). The vault had to approve the router through its own guard first (Bloxchain item 11). |
-| 2026-12-0_ __:__ | M3 | TODO(me) |
+| 2026-12-06 | M3 | Gemini-driven swap via the vault: QuoterV2 quoted 4.668596 USDC for 0.0001 WETH and the swap returned exactly that (`amountOutMinimum` = quote − 1%, D14-A). The price was unchanged since the M0 swap, so the testnet pool is quiet. `exactInputSingle` used about 2.1M gas including the vault's guard overhead. Tx `0xbd7c…84db`. |
 
 ## ENS (Sepolia, ENSv2, ENSIP-25/26)
-- **What worked:** TODO(me)
-- **What didn't:** TODO(me)
-- **Doc gaps:** TODO(me)
-- **Suggestions:** TODO(me)
+- **What worked:** viem's default Universal Resolver (`0xeEeE…EeEe`) resolves ENSv2 names on Sepolia with no changes, including subname records that fall back to the parent's PermissionedResolver. Reading `addr` and text records live on every action (no cache) took a few RPC calls per resolution. ENSIP-26 `agent-context` was easy to publish.
+- **What didn't:** At first, empty results were ambiguous: the legacy ENSv1 registry shows nothing for an ENSv2 name, so "not set" and "wrong lookup path" look the same until you compare with an unregistered name. For ENSIP-25 on Sepolia, two live `AgentIdentity` (ERC-8004) contracts exist; only the repo README says which one is official (`0x8004A818…BD9e`).
+- **Doc gaps:** The deployments page lists Sepolia ENSv2 contracts but never says plainly that ENSv2 is live there, or that names from sepolia.app.ens.domains are ENSv2 names. The same Universal Resolver address is listed under both "legacy" and ENSv2. The EAC caveat "no per-name scoping" (a text-key grant covers every name on the resolver) is easy to miss and matters for security records.
+- **Suggestions:** A one-line "Sepolia = ENSv2" statement with the app link. A note on how to tell "record not set" from "name not found" via the Universal Resolver. Per-name scoping for EAC text-key grants, or a prominent warning.
 
 | Date / time | Milestone | Note |
 |---|---|---|
-| 2026-12-0_ __:__ | M2 | TODO(me) |
+| 2026-12-06 | M2 | Owner set `guard.` and `vault-01.osiris.eth` records in the ENS app; `npm run ens:check` PASS (vault + `max_trade` read live, no cache, block 12282042). 2.5 findings: `osiris.eth` is ENSv2 (PermissionedResolver proxy, impl `0x115e…2b2C`); EAC per-key roles supported; ERC-8004 registry found; ENSIP-28 not possible (no ERC-1271 on the vault). |
 | 2026-12-0_ __:__ | M6 | TODO(me) |

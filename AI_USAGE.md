@@ -54,6 +54,7 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | agent/src/env.ts, llm.ts, policy.ts, swap.ts, bloxchain.ts, agent.ts, broadcaster.ts (M3 agent + broadcaster) | claude-code | Generated | pending | 2026-12-06 |
 | agent/src/ens-check.ts (filtered env), docs/DECISIONS.md (D14 status, D15 Gemini), .env.example, .gitignore (runtime/), package.json, evidence/LOG.md + STATUS.md (M2 pass, M3) | claude-code | Assisted | pending | 2026-12-06 |
 | evidence/LOG.md + STATUS.md (M3 exit test: swap tx 0xbd7c…84db) | claude-code | Assisted | pending | 2026-12-06 |
+| FEEDBACK.md (Bloxchain M3 row, Uniswap M3 row, ENS section + M2 row), docs/DECISIONS.md (D17-A, D20-A recorded) | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |
