@@ -15,6 +15,9 @@ lib/
 # TypeScript helpers shared by scripts (not Foundry libs)
 !scripts/lib/
 
+# Agent runtime (signed proposals, results)
+runtime/
+
 # Node
 node_modules/
 dist/

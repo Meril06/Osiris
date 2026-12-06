@@ -15,7 +15,12 @@
     "read:vault": "tsx scripts/read-vault.ts",
     "setup:vault": "tsx scripts/setup-vault.ts",
     "policy:check": "tsx scripts/policy-check.ts",
-    "ens:check": "tsx agent/src/ens-check.ts"
+    "ens:check": "tsx agent/src/ens-check.ts",
+    "agent:propose": "tsx agent/src/agent.ts",
+    "broadcaster:dry": "tsx agent/src/broadcaster.ts",
+    "broadcaster:send": "tsx agent/src/broadcaster.ts --send",
+    "agent:dry": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --latest",
+    "agent:once": "tsx agent/src/agent.ts && tsx agent/src/broadcaster.ts --send --latest"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

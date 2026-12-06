@@ -12,6 +12,7 @@ Append after every milestone. Screenshots go in `evidence/` as `M<n>-<short-name
 | 2026-12-06 | M0 0.8 (D3-A) | Approve role batch: OWNER SIGN + BROADCASTER EXECUTE on approve; AGENT none. vault txId 7, inner COMPLETED | [0xa8f9…653c](https://sepolia.etherscan.io/tx/0xa8f97c0f78a7f18b4c5074f40389e6299296dd21cc17cf8b94ece10bb8b9653c) | |
 | 2026-12-06 | M0 0.8 (D3-A) | Owner-signed `WETH.approve(SwapRouter02, 0.01 WETH)` through the vault. vault txId 8, inner COMPLETED | [0xabe5…f698](https://sepolia.etherscan.io/tx/0xabe5e871282057e0fba4e70781aa297c7a256804bcd032ca4ab1ba2c4c2bf698) | |
 | 2026-12-06 | M0 0.8 | **Allowed swap**: agent-signed `exactInputSingle` 0.0001 WETH → 4.668596 USDC via SwapRouter02 (fee 3000), recipient = vault. vault txId 9, inner COMPLETED | [0x3f8b…6156](https://sepolia.etherscan.io/tx/0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156) | |
+| 2026-12-06 | M3 | **Agent swap (exit test)**: Gemini decided 0.0001 WETH; AGENT signed; broadcaster policy ALLOW; vault txId 10 COMPLETED; vault USDC 4.668596 → 9.337192 | [0xbd7c…84db](https://sepolia.etherscan.io/tx/0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db) | |
 
 ## 0.7: WETH/USDC pool check (2026-12-06)
 
@@ -328,3 +329,63 @@ The empty result was checked: the Universal Resolver returns resolver `0x20df…
 implementation `0x115e…2b2C`) for `osiris.eth` and no resolver for an unregistered name, so the read path works and
 the records are simply not set. ERC-8004 IdentityRegistry `0x8004A818…BD9e` has code on Sepolia (`AgentIdentity`/`AGENT`).
 The M2 exit test is re-run after the owner completes 2.1–2.3.
+
+## M2 exit test passed (2026-12-06)
+The owner set the ENS records (tasks 2.1–2.3) in the Sepolia ENS app. `npm run ens:check` (read-only, block 12282042):
+```
+guard.osiris.eth  (Sepolia, block 12282042, read live, no cache)
+  ETH address     0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C
+  max_trade       1000000000000000  (0.001 WETH)
+  hourly_cap      3000000000000000  (0.003 WETH)
+  allowed_router  0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E
+  agent-context   Osiris trading agent. Swaps WETH->USDC on Uniswap SwapRouter02 only, from the vault at this name's address.
+vault-01.osiris.eth
+  ETH address     0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C
+  status          ACTIVE
+RESULT: PASS (vault address and max_trade read live from ENS)
+```
+No warnings: the ENS caps equal the broadcaster's caps, and allowed_router = SwapRouter02. ENS write tx hashes: TODO(me) from the ENS app / wallet history.
+
+## M3: agent + broadcaster built; dry run (2026-12-06)
+No transactions. Agent run with a manual amount (LLM skipped; the Gemini key is not set yet):
+```
+ENS        guard.osiris.eth @ block 12282038: vault 0xc87AA49b…468C, max_trade 1000000000000000, hourly_cap 3000000000000000
+market     vault WETH 0.0099, USDC 4.668596; 0.0001 WETH -> 4.668592 USDC
+decision   manual: amountIn 100000000000000 wei
+swap       0.0001 WETH -> min 4.621906 USDC (quote 4.668592, slippage 100 bps)
+result     signed by AGENT, handed to the broadcaster
+```
+Broadcaster dry run of that proposal:
+```
+verdict    ALLOW (hour used 0 wei, caps 1000000000000000/3000000000000000)
+inner sim  gas 4992600: [PENDING -> COMPLETED]
+result     ALLOW (dry-run): not sent
+```
+Key isolation check: the only secret in the agent process environment is `AGENT_PRIVATE_KEY`. The test proposal
+was deleted. SwapRouter02 call for the README: calldata `agent/src/swap.ts:48`, router target `agent/src/bloxchain.ts:23`,
+submission `agent/src/broadcaster.ts:92`; the vault's GuardController makes the actual call on-chain.
+
+## M3 exit test passed: agent swap via vault-01 (2026-12-06)
+| Item | Value |
+|---|---|
+| Tx | [0xbd7c5d46…84db](https://sepolia.etherscan.io/tx/0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db) |
+| Vault record | txId 10: PENDING -> COMPLETED, function `0x04e45aaf` (exactInputSingle), target SwapRouter02 |
+| Result | amountOut `0x473cb4` = 4,668,596 (4.668596 USDC) |
+| Submitted by | BROADCASTER `0x0c04…cfb4` (gasUsed 2,106,135) |
+| Signed by | AGENT `0xcD9B…a83C` |
+| Decision | Gemini `gemini-4-hydrogen`: 0.0001 WETH, "Executing a small 0.0001 WETH swap for USDC within all vault policy limits." |
+| Vault after | USDC 4.668596 -> 9.337192; WETH 0.0099 -> 0.0098 |
+
+`npm run agent:dry` (Gemini + broadcaster dry run) first returned ALLOW with inner sim COMPLETED. Then `npm run agent:once`:
+```
+ENS        guard.osiris.eth @ block 12282119: vault 0xc87AA49b…468C, max_trade 1000000000000000, hourly_cap 3000000000000000
+decision   llm (gemini-4-hydrogen): amountIn 100000000000000 wei; "Executing a small 0.0001 WETH swap for USDC within all vault policy limits."
+swap       0.0001 WETH -> min 4.62191 USDC (quote 4.668596, slippage 100 bps)
+verdict    ALLOW (hour used 0 wei, caps 1000000000000000/3000000000000000)
+inner sim  gas 4992600: [PENDING -> COMPLETED]
+tx         0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db
+receipt    success, gasUsed 2106135
+vault      USDC 4.668596 -> 9.337192; WETH now 0.0098
+result     SENT
+```
+The Gemini REST call (`v1beta/models/{model}:generateContent`, `x-goog-api-key`, `responseMimeType: application/json`) worked as written.

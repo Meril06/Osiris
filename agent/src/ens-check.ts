@@ -7,16 +7,17 @@
 //   - max_trade / hourly_cap = the broadcaster's POLICY_* values (D1-B: owner keeps them equal; mismatch is flagged)
 // Exit code 0 when the vault address and max_trade resolve (the M2 exit test); 1 otherwise.
 
-import 'dotenv/config';
 import { formatEther } from 'viem';
 import { SWAP_ROUTER02, sepoliaClient } from '../../scripts/lib/vault.js';
 import { policyFromEnv } from '../../scripts/lib/policy.js';
 import { guardName, resolveGuard, resolveVaultRecord } from './ens.js';
+import { loadEnv } from './env.js';
 
 const show = (v: string | null) => (v === null ? '(not set)' : v);
 const eth = (v: bigint | null) => (v === null ? '' : `  (${formatEther(v)} WETH)`);
 
 async function main(): Promise<void> {
+  loadEnv('check'); // no keys
   const client = await sepoliaClient();
   const name = guardName();
   const g = await resolveGuard(client, name);

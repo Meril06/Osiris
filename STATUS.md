@@ -1,7 +1,7 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M2: ens.ts + ens:check built, 2.5 findings; waiting on owner ENS writes 2.1–2.3)
-Current milestone: M2 in progress (M0, M1 done)
+Last updated: 2026-12-06 by claude-code (M3 exit test PASS: Gemini-driven swap via vault-01, txId 10, tx 0xbd7c…84db)
+Current milestone: M4a next (M0–M3 done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
@@ -9,8 +9,8 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | Kick-off (ENS commit, faucets, hosting) | 1 | 22:35–22:50 | done (0.1 ENS registered, 0.2 wallets funded, 0.3 RPC and hosting configured) | yes | ENS on app.ens.domains (Sepolia); keys in `.env` (git-ignored) |
 | M0 tooling + spike | 1 | 22:35–00:35 | **done**: 0.1–0.9 done (Foundry deferred) | yes | `evidence/LOG.md` (0.7, 0.8); allowed swap [0x3f8b…6156](https://sepolia.etherscan.io/tx/0x3f8bbbc7b580b0b096ef9740f53fa4b1967614973ca4c5a6919efdb2218b6156); blocked [0xb22e…4d48](https://sepolia.etherscan.io/tx/0xb22e4f9ffa8662306153e3266b607988b4037dc708a5fadadaf994cf6c554d48) |
 | M1 vault + allowlist | 1 | 00:35–02:05 | **done** except 1.7 (P3, deferred) and 1.8 (owner FEEDBACK note): 1.1–1.5 on-chain via the spike (D18-A); `scripts/setup-vault.ts` + `scripts/read-vault.ts`; 1.6 D1-B/D2-B broadcaster policy (`scripts/lib/policy.ts`, `scripts/policy-check.ts`) | yes: read-back 13/13 PASS; policy 6/6 PASS (over-cap → HOLD, bad recipient/fee → REJECT, wrong target → guard reverts) | `evidence/LOG.md` (M1 section); no new txs |
-| M2 ENS | 1 | 02:05–03:35 | **in progress**: 2.4 `agent/src/ens.ts` + `npm run ens:check` built (live read, no cache, fails closed); 2.5 done (ENSv2 confirmed; D10 supported, D11 registry found, D12 not supported). **Waiting on owner:** 2.1 subnames, 2.2 addresses, 2.3 text records, then re-run `npm run ens:check` | no (records not set yet) | `evidence/LOG.md` (M2), `docs/BLOXCHAIN_NOTES.md` (ENS) |
-| M3 agent swap | 1 | 09:00–11:00 | not started | | |
+| M2 ENS | 1 | 02:05–03:35 | **done** except 2.6 (P3) and 2.7 (owner FEEDBACK note): owner set the records (2.1–2.3); 2.4 `agent/src/ens.ts` + `ens:check`; 2.5 findings (D10 supported, D11 registry found, D12 not supported; D10/D11 decisions open) | yes: `ens:check` PASS, no mismatch warnings | `evidence/LOG.md` (M2); ENS tx hashes TODO(me) |
+| M3 agent swap | 1 | 09:00–11:00 | **done** except 3.5 (dashboard scaffold, free-pi) and 3.6 (owner screenshots + FEEDBACK): 3.1–3.4 built; Gemini (`gemini-4-hydrogen`) decided, AGENT signed, broadcaster ALLOW, swap mined | yes: vault txId 10 COMPLETED, vault USDC 4.668596 → 9.337192 | [0xbd7c…84db](https://sepolia.etherscan.io/tx/0xbd7c5d46f74b7b41c365b090e451178dacc3b4f7d8f9d50a7a97153468f684db); `evidence/LOG.md` (M3) |
 | M4a blocked tx | 1 | 11:00–12:00 | not started | | |
 | M5 retire | 1 | 12:00–13:00 | not started | | |
 | M7a dashboard v1 | 1 | 13:30–14:30 | not started | | |
