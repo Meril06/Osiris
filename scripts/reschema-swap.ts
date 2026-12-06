@@ -68,6 +68,7 @@ import {
   fnOf,
   innerStatuses,
   permBitmap,
+  broadcasterKeyFor,
   readKey,
   readSnapshot,
   roleOf,
@@ -295,7 +296,7 @@ function show(label: string, step: { names: string[] } | undefined): void {
 /** `--plan-only`: no keys at all (check role env). Prints the plan and the vault-address replay only. */
 async function planOnly(): Promise<void> {
   loadEnv('check');
-  const bi = process.argv.indexOf('--broadcaster');
+  const bi = Math.max(process.argv.indexOf('--broadcaster'), process.argv.indexOf('--reader'));
   const bArg = bi >= 0 ? process.argv[bi + 1] : undefined;
   const broadcaster = bArg ? getAddress(bArg) : (walletAddress('BROADCASTER') ?? fail('set BROADCASTER_ADDRESS or pass --broadcaster 0x... (address only)'));
   const vault = vaultArg();
@@ -321,11 +322,12 @@ async function main(): Promise<void> {
   loadEnv('owner');
   const send = process.argv.includes('--send');
   const ownerKey = readKey('OWNER') ?? fail('OWNER_PRIVATE_KEY required (owner signs)');
-  const broadcasterKey = readKey('BROADCASTER') ?? fail('BROADCASTER_PRIVATE_KEY required (submits)');
   const owner = getAddress(privateKeyToAccount(ownerKey).address);
-  const broadcaster = getAddress(privateKeyToAccount(broadcasterKey).address);
   const vault = vaultArg();
   const c = await sepoliaClient();
+  const bk = (await broadcasterKeyFor(c, vault)) ?? fail('no BROADCASTER key in .env is a broadcaster of this vault');
+  const broadcasterKey = bk.key;
+  const broadcaster = bk.address;
 
   console.log(`reschema-swap (D21-A) ${send ? '(SEND)' : '(dry-run)'}  vault ${vault}`);
   let s = await readSnapshot(c, vault, broadcaster, []);

@@ -238,7 +238,7 @@ async function main(): Promise<void> {
     if (v !== undefined && !isAddress(v)) throw new Error(`${n} needs an address`);
     return v ? getAddress(v) : undefined;
   };
-  const reader = arg('--broadcaster') ?? walletAddress('BROADCASTER') ?? (() => { throw new Error('set BROADCASTER_ADDRESS or pass --broadcaster 0x... (address only)'); })();
+  const reader = arg('--reader') ?? arg('--broadcaster') ?? walletAddress('BROADCASTER') ?? (() => { throw new Error('set BROADCASTER_ADDRESS or pass --broadcaster 0x... (address only)'); })();
   const facts = await gatherFacts(arg('--vault'), reader);
   console.log(`facts      vault ${facts.vault}: ${facts.events.length} proposals, ${facts.reviewHolds.length} review holds, flagged ${facts.flaggedRecipients.join(', ') || 'none'}`);
 

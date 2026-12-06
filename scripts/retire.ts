@@ -52,6 +52,7 @@ import {
   fnOf,
   innerStatuses,
   permBitmap,
+  broadcasterKeyFor,
   readKey,
   readSnapshot,
   roleOf,
@@ -189,11 +190,12 @@ async function main(): Promise<void> {
   loadEnv('owner');
   const send = process.argv.includes('--send');
   const ownerKey = readKey('OWNER') ?? fail('OWNER_PRIVATE_KEY required (owner signs the retire)');
-  const broadcasterKey = readKey('BROADCASTER') ?? fail('BROADCASTER_PRIVATE_KEY required (D16-C: submits the retire)');
   const owner = getAddress(privateKeyToAccount(ownerKey).address);
-  const broadcaster = getAddress(privateKeyToAccount(broadcasterKey).address);
   const vault = vaultArg();
   const client = await sepoliaClient();
+  const bk = (await broadcasterKeyFor(client, vault)) ?? fail('no BROADCASTER key in .env is a broadcaster of this vault');
+  const broadcasterKey = bk.key;
+  const broadcaster = bk.address;
 
   console.log(`retire ${send ? '(SEND)' : '(dry-run)'}  vault ${vault}`);
   let s = await readSnapshot(client, vault, broadcaster, []);

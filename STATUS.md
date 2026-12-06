@@ -1,7 +1,7 @@
 # STATUS
 
-Last updated: 2026-12-06 by claude-code (M4b exit test PASS: hold txId 14 filed on-chain and cancelled by the owner)
-Current milestone: M6 scripts next, then M7 dashboard; M5 built (runs at the demo recording) (M0–M4b done)
+Last updated: 2026-12-06 by claude-code (M6 scripts built; respawn and migration plans PASS in simulation)
+Current milestone: M7 dashboard next; M5 + M6 built (run at the demo recording) (M0–M4b done)
 Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezone)
 
 | M | Pri | Window | Status | Exit test passed | Evidence |
@@ -15,7 +15,7 @@ Internal target: Sun 6 Dec 18:00 IST · Hard deadline: Sun 21:00 (confirm timezo
 | M5 retire | 1 | 12:00–13:00 | **built; runs during the demo recording** (owner decision 2026-12-06: retire live on camera, in demo order). D7-B + D16-C recorded; 5.1 `scripts/retire.ts` (owner-run, 2 txs, roles first; GrantNotRevocable fixed with `REMOVE_ROLE`); 5.2 `agent/src/post-retire.ts` + `npm run retire:attempt`; `read-vault.ts --retired`. Full retire simulated from the vault: tx 1 and tx 2 succeed. vault-01 stays active until then | not yet (runs at the recording) | `evidence/LOG.md` (M5 finding) |
 | M7a dashboard v1 | 1 | 13:30–14:30 | not started | | |
 | M4b hold + events + report | 2 | per D0 | **done**: D21-A applied (3 owner txs); 4.4 taint (`agent.ts --news`) -> broadcaster files an on-chain review hold (`executeWithTimeLock`); 4.5 PENDING/CANCELLED TransactionEvents (D4); owner review `scripts/hold-review.ts`; 4.6 read-only `agent/src/incident.ts` (report + incident_hash) | yes: tainted Gemini proposal held on-chain (vault txId 14 PENDING), owner cancelled it (CANCELLED), pending none | [0xfa35…05c9](https://sepolia.etherscan.io/tx/0xfa35704ddf58bf644da3c241097b1b2eef24a34c0444b304b339b5fb702b05c9), [0x5167…d95d](https://sepolia.etherscan.io/tx/0x51673b3feb023e9a43f32ea6aa6db47259e25d10cd4a8475ca6e6cf3bdd0d95d); `evidence/LOG.md` (M4b) |
-| M6 respawn + migrate + ENS | 2 | per D0 | not started | | |
+| M6 respawn + migrate + ENS | 2 | per D0 | **built + simulated; runs at the demo recording**: 6.1 `scripts/new-keys.ts` (fresh AGENT_2/BROADCASTER_2, never printed) + `scripts/respawn.ts` (official BasicFactory, deterministic: vault-02 = `0xc021…0692`) + `setup-vault --keyset 2`; 6.2 `scripts/migrate.ts` (D6-A, recipient must be the vault-02 clone); agent/broadcaster pick the key that holds the ENS vault's role (6.4 automatic); 6.3 ENS by owner | not yet (plan PASS: mint + setup, retire -> migrate) | `evidence/LOG.md` (M6) |
 | M7b polish, P3 items | 3 | per D0 | not started | | |
 | M8 submission | 1 | 15:00–18:00 | not started | | |
 

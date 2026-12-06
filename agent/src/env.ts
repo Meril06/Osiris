@@ -13,13 +13,15 @@ export type ProcessRole = 'agent' | 'attack' | 'broadcaster' | 'check' | 'owner'
 
 const COMMON = ['SEPOLIA_RPC_URL', 'RPC_URL', 'ENS_GUARD_NAME', 'ENS_PARENT_NAME', 'CHAIN_ID'];
 const ALLOWED: Record<ProcessRole, string[]> = {
-  agent: [...COMMON, 'AGENT_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS'],
+  // M6: AGENT_2 = vault-02's fresh agent key (§2.7b); the agent uses whichever key holds the ENS vault's AGENT role.
+  agent: [...COMMON, 'AGENT_PRIVATE_KEY', 'AGENT_2_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS'],
   // M4a demo harness: the agent's allowlist plus the attacker address used by the poisoned fixture.
   attack: [...COMMON, 'AGENT_PRIVATE_KEY', 'LLM_API_KEY', 'LLM_MODEL', 'SLIPPAGE_BPS', 'ATTACKER_ADDRESS'],
-  broadcaster: [...COMMON, 'BROADCASTER_PRIVATE_KEY', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
-  check: [...COMMON, 'BROADCASTER_ADDRESS', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
+  broadcaster: [...COMMON, 'BROADCASTER_PRIVATE_KEY', 'BROADCASTER_2_PRIVATE_KEY', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
+  check: [...COMMON, 'BROADCASTER_ADDRESS', 'BROADCASTER_2_ADDRESS', 'POLICY_MAX_TRADE_WEI', 'POLICY_HOURLY_CAP_WEI'],
   // Owner scripts (retire, D16-C): run by the human owner on their machine; never by the agent. No AGENT key.
-  owner: [...COMMON, 'OWNER_PRIVATE_KEY', 'BROADCASTER_PRIVATE_KEY'],
+  // M6: respawn/migrate also need vault-02's broadcaster key (submits on vault-02) and the AGENT_2 *address* only.
+  owner: [...COMMON, 'OWNER_PRIVATE_KEY', 'BROADCASTER_PRIVATE_KEY', 'BROADCASTER_2_PRIVATE_KEY', 'AGENT_2_ADDRESS', 'BROADCASTER_2_ADDRESS'],
   // M4b 4.6 / §2.6: read-only incident assistant. NO private key of any kind; only the LLM key and public addresses.
   incident: [...COMMON, 'LLM_API_KEY', 'LLM_MODEL', 'BROADCASTER_ADDRESS'],
 };

@@ -66,6 +66,9 @@ The agent's runtime LLM (the model the trading agent calls) is part of the produ
 | agent/src/broadcaster.ts (review-hold filing), agent.ts (--news taint), llm.ts, env.ts (incident role), bloxchain.ts, scripts/lib/vault.ts (existing-tx meta signing), package.json, LOG + STATUS (M4b), docs/incidents/2026-12-06-c87aa4.json | claude-code | Assisted | pending | 2026-12-06 |
 | scripts/lib/vault.ts (hold selectors, SWAP_ACTIONS/SWAP_GRANTS), setup-vault.ts, read-vault.ts, retire.ts (D21-A), package.json, DECISIONS (D21-A approved), LOG + STATUS | claude-code | Assisted | pending | 2026-12-06 |
 | agent/src/llm.ts + incident.ts (Gemini 503/429 retry), evidence/LOG.md + STATUS.md (M4b exit test) | claude-code | Assisted | pending | 2026-12-06 |
+| scripts/new-keys.ts, scripts/respawn.ts, scripts/migrate.ts (M6 6.1/6.2) | claude-code | Generated | pending | 2026-12-06 |
+| scripts/lib/vault.ts (key generations, broadcasterKeyFor/agentKeyFor), agent.ts + broadcaster.ts (key by vault role), env.ts, setup-vault/read-vault (--keyset 2), retire/reschema/hold-review/incident (reader, key per vault), package.json, .env.example, docs/ADDRESSES.md, LOG + STATUS (M6) | claude-code | Assisted | pending | 2026-12-06 |
+| FEEDBACK.md (Bloxchain items 14–16, M4b + M6 rows, ENS M6 note) | claude-code | Assisted | pending | 2026-12-06 |
 
 ## AI-generated assets
 | Asset | Tool | Notes |

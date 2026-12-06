@@ -135,23 +135,64 @@ export function rpcUrl(): string {
   return url;
 }
 
-export function readKey(prefix: 'OWNER' | 'BROADCASTER' | 'AGENT'): Hex | undefined {
-  const raw = process.env[`${prefix}_PRIVATE_KEY`]?.trim();
+// M6 (§2.7b "fresh guard keypair"): vault-02 uses a second AGENT and BROADCASTER key, AGENT_2_* / BROADCASTER_2_*.
+// The OWNER key is the same human key for both vaults. Generation 1 = vault-01's keys (default).
+export type Gen = 1 | 2;
+const envName = (prefix: 'OWNER' | 'BROADCASTER' | 'AGENT', gen: Gen, suffix: 'PRIVATE_KEY' | 'ADDRESS') =>
+  gen === 2 && prefix !== 'OWNER' ? `${prefix}_2_${suffix}` : `${prefix}_${suffix}`;
+
+/** `--keyset 2` on the command line selects the vault-02 keys for scripts that take it (setup-vault, read-vault). */
+export function keysetArg(): Gen {
+  const i = process.argv.indexOf('--keyset');
+  return i >= 0 && process.argv[i + 1] === '2' ? 2 : 1;
+}
+
+export function readKey(prefix: 'OWNER' | 'BROADCASTER' | 'AGENT', gen: Gen = 1): Hex | undefined {
+  const name = envName(prefix, gen, 'PRIVATE_KEY');
+  const raw = process.env[name]?.trim();
   if (!raw) return undefined;
   const key = raw.startsWith('0x') ? raw : `0x${raw}`;
-  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) fail(`${prefix}_PRIVATE_KEY is not a 32-byte hex key`);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) fail(`${name} is not a 32-byte hex key`);
   return key as Hex;
 }
 
-/** <PREFIX>_ADDRESS, else derived in memory from <PREFIX>_PRIVATE_KEY. Never prints the key. */
-export function walletAddress(prefix: 'OWNER' | 'BROADCASTER' | 'AGENT'): Address | undefined {
-  const raw = process.env[`${prefix}_ADDRESS`]?.trim();
+/** <PREFIX>[_2]_ADDRESS, else derived in memory from the matching private key. Never prints the key. */
+export function walletAddress(prefix: 'OWNER' | 'BROADCASTER' | 'AGENT', gen: Gen = 1): Address | undefined {
+  const name = envName(prefix, gen, 'ADDRESS');
+  const raw = process.env[name]?.trim();
   if (raw) {
-    if (!isAddress(raw)) fail(`${prefix}_ADDRESS is not a valid address`);
+    if (!isAddress(raw)) fail(`${name} is not a valid address`);
     return getAddress(raw);
   }
-  const key = readKey(prefix);
+  const key = readKey(prefix, gen);
   return key ? getAddress(privateKeyToAccount(key).address) : undefined;
+}
+
+/**
+ * The BROADCASTER key (generation 1 or 2) that is a broadcaster of `vault`, so one script works on vault-01 and
+ * vault-02. Only keys present in this process's environment are tried; returns undefined if none matches.
+ */
+export async function broadcasterKeyFor(client: PublicClient, vault: Address): Promise<{ key: Hex; address: Address; gen: Gen } | undefined> {
+  const list = ((await withRetry(() => client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'getBroadcasters' }))) as Address[]).map((a) => getAddress(a));
+  for (const gen of [1, 2] as Gen[]) {
+    const key = readKey('BROADCASTER', gen);
+    if (!key) continue;
+    const address = getAddress(privateKeyToAccount(key).address);
+    if (list.includes(address)) return { key, address, gen };
+  }
+  return undefined;
+}
+
+/** The AGENT key (generation 1 or 2) whose wallet holds the AGENT role on `vault` (public `hasRole`). */
+export async function agentKeyFor(client: PublicClient, vault: Address): Promise<{ key: Hex; address: Address; gen: Gen } | undefined> {
+  for (const gen of [2, 1] as Gen[]) {
+    const key = readKey('AGENT', gen);
+    if (!key) continue;
+    const address = getAddress(privateKeyToAccount(key).address);
+    const has = await withRetry(() => client.readContract({ address: vault, abi: basicAccountAbi, functionName: 'hasRole', args: [AGENT_ROLE, address] })).catch(() => false);
+    if (has) return { key, address, gen };
+  }
+  return undefined;
 }
 
 export async function sepoliaClient(): Promise<PublicClient> {

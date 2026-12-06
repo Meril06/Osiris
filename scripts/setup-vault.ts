@@ -67,6 +67,7 @@ import {
   innerStatuses,
   permBitmap,
   readKey,
+  keysetArg,
   readSnapshot,
   roleOf,
   rpcUrl,
@@ -274,15 +275,17 @@ async function main(): Promise<void> {
   const vault = vaultArg();
   const ownerKey = readKey('OWNER') ?? fail('OWNER_PRIVATE_KEY required (signs config)');
   const owner = privateKeyToAccount(ownerKey).address;
-  const broadcasterKey = readKey('BROADCASTER');
-  const broadcaster = walletAddress('BROADCASTER') ?? fail('BROADCASTER_ADDRESS or key required');
-  const agent = walletAddress('AGENT') ?? fail('AGENT_ADDRESS (or key) required');
+  const gen = keysetArg(); // M6: --keyset 2 = vault-02's fresh BROADCASTER_2 / AGENT_2 (§2.7b)
+  const broadcasterKey = readKey('BROADCASTER', gen);
+  const broadcaster = walletAddress('BROADCASTER', gen) ?? fail(`BROADCASTER${gen === 2 ? '_2' : ''}_ADDRESS or key required`);
+  const agent = walletAddress('AGENT', gen) ?? fail(`AGENT${gen === 2 ? '_2' : ''}_ADDRESS (or key) required`);
   if (agent === owner || agent === broadcaster) fail('AGENT must be a different wallet from OWNER and BROADCASTER');
+  if (gen === 2 && (agent === walletAddress('AGENT', 1) || broadcaster === walletAddress('BROADCASTER', 1))) fail('vault-02 keys must be fresh (differ from vault-01 keys)');
 
   const client = await sepoliaClient();
   const env: Env = { client, vault, owner, ownerKey, broadcaster, broadcasterKey, agent, send };
   console.log(`setup-vault ${send ? '(SEND)' : '(dry-run)'}  vault ${vault}`);
-  console.log(`OWNER ${owner}  BROADCASTER ${broadcaster}  AGENT ${agent}`);
+  console.log(`OWNER ${owner}  BROADCASTER${gen === 2 ? '_2' : ''} ${broadcaster}  AGENT${gen === 2 ? '_2' : ''} ${agent}`);
 
   let s = await readSnapshot(client, vault, broadcaster, [agent]);
   if (s.owner !== owner) fail(`vault owner is ${s.owner}, not OWNER`);

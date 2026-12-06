@@ -494,3 +494,25 @@ The PENDING and CANCELLED TransactionEvents on vault-01 are the on-chain record 
 Gemini analysis cites only real evidence (0xbd7c…84db swap, 0x1b8a…c242 NoPermission revert, proposal b REJECT),
 "No vault funds were lost". Written to `docs/incidents/2026-12-06-c87aa4.json`, incident_hash
 `0xaa7a1127f25eddeaaea8bba9d80991de5fae4fd131fed7b6300526af0350bdaa` (regenerate after the final demo run, before ENS §2.7d).
+
+## M6 respawn + migration (built and simulated 2026-12-06, claude-code; nothing sent)
+**6.1 `scripts/respawn.ts` plan** (`--plan-only`, no keys; throwaway BROADCASTER_2/AGENT_2 addresses, keys discarded):
+```
+factory     0xd0B7…8Da8 (official BasicFactory; implementation 0xcD82…7402; vault-01 isClone true)
+vault-02    0xc02181475D85008B895988409EB96c3917280692  (deterministic: owner OWNER, index 0, salt 0)
+mint (OWNER -> BasicFactory)     OK  gas 76632363   (send limit 100000000, basicFactorySendGasLimit)
+vault-02 guard batch (replay)    OK  gas 3507927
+vault-02 role batch (replay)     OK  gas 5482007
+read-back: broadcasters [BROADCASTER_2], AGENT wallets [AGENT_2] OK
+```
+**6.2 `scripts/migrate.ts` plan** (`npm run migrate:plan`, no keys; retire replayed first because vault-01 is still active):
+```
+retire tx 1 / tx 2 (replay)                                   OK  583804 / 1152204
+tx 1 role batch: OWNER SIGN + BROADCASTER EXECUTE on transfer OK  1180916
+tx 2 guard batch: whitelist transfer -> WETH, USDC            OK  585452
+transfer WETH / USDC -> vault-02 (token-level replay)          OK  129186 / 140151
+clear guard batch / clear role batch                          OK  75851 / 168585
+after: WETH vault-01 0, vault-02 0.0098; USDC vault-01 0, vault-02 9.337192; vault-01 transfer allowlist empty
+```
+Regression: agent + broadcaster dry-run on vault-01 still select the vault-01 keys (`key AGENT 0xcD9B…3a83C`), swap inner
+`[PENDING -> COMPLETED]`. Live txs: at the demo recording.

@@ -32,7 +32,7 @@ import {
   erc20Abi,
   errorName,
   innerStatuses,
-  readKey,
+  broadcasterKeyFor,
   rpcUrl,
   sepoliaClient,
   txEvents,
@@ -46,8 +46,6 @@ const MAX_AGE_S = 50 * 60; // signed meta-tx deadline is ~60 min after signing
 async function handle(file: string, send: boolean, sendGuardRejects: boolean): Promise<void> {
   const prop: Proposal = readProposal(file);
   const client = await sepoliaClient();
-  const key = readKey('BROADCASTER') ?? (() => { throw new Error('BROADCASTER_PRIVATE_KEY not set'); })();
-  const broadcaster = getAddress(privateKeyToAccount(key).address);
   const result: Record<string, unknown> = { at: new Date().toISOString(), mode: send ? 'send' : 'dry-run' };
   const finish = (verdict: string, extra: Record<string, unknown> = {}) => {
     Object.assign(result, { verdict }, extra);
@@ -63,6 +61,11 @@ async function handle(file: string, send: boolean, sendGuardRejects: boolean): P
   // 1. ENS, fresh.
   const ens = await resolveGuard(client);
   const ensPolicy = requirePolicy(ens);
+  // M6: use the BROADCASTER key (gen 1 or 2) that is a broadcaster of the vault ENS points to now.
+  const bk = await broadcasterKeyFor(client, ensPolicy.vault);
+  if (!bk) return finish('REJECT', { note: `no BROADCASTER key in .env is a broadcaster of ${ensPolicy.vault}` });
+  const key = bk.key;
+  const broadcaster = bk.address;
   if (ensPolicy.vault !== getAddress(prop.vault)) return finish('REJECT', { note: `guard now points to ${ensPolicy.vault}, proposal is for ${prop.vault}` });
 
   // 2. Signer must hold the vault's AGENT role (on-chain truth; no agent key or address config needed here).

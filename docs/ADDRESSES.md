@@ -32,7 +32,7 @@ D19 (approved 2026-12-05): the six Bloxchain rows were updated from catalog `cre
 | BROADCASTER (bot) | `0x0c0438C0bf49497BDD0b55A14A546E9321e9cfb4` | none | Public address only. On vault-01 broadcaster list (`read-vault.ts`, block 12281283). Sender of the reverted guard batch (`0xfc19b794…a3a0b9b`) |
 | AGENT (bot) | `0xcD9B7303C1949c85aC97423499a985736B63a83C` | none | Public address only. Must not hold owner or broadcaster roles (D8) |
 | vault-01 | `0xc87AA49b7a28Fed00d3e64B1ce93C2E98061468C` | deploy tx `0xe50112402fefca79b0d6320bae0f090cf702c85c93fdd2b86b7b163b118a9d96` | VERIFIED (owner): Minimal Proxy (EIP-1167) to `0xcD82…900b17402`; creator `0xfbe1390B…55a3fe154` = OWNER wallet; deploy tx status Success. Broadcaster list not yet checked (see `scripts/read-vault.ts`) |
-| vault-02 | TODO | TODO | Not deployed (M6) |
+| vault-02 | `0xc02181475D85008B895988409EB96c3917280692` (predicted) | TODO | Not deployed. Deterministic address from `scripts/respawn.ts` (official BasicFactory `predictClone(OWNER, OWNER, index 0, salt 0)`); confirmed only after the mint |
 | ATTACKER (demo) | TODO(owner) | none | Not created |
 
 Note: the vault-01 broadcaster authorization check (`scripts/read-vault.ts`) is still pending. See `STATUS.md` blockers.

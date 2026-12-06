@@ -30,6 +30,7 @@ import {
   errorName,
   fail,
   innerStatuses,
+  broadcasterKeyFor,
   readKey,
   rpcUrl,
   sepoliaClient,
@@ -88,9 +89,10 @@ async function list(c: PublicClient, vault: Address, reader: Address): Promise<v
 
 async function decide(c: PublicClient, vault: Address, decision: 'approve' | 'cancel', txId: bigint, send: boolean): Promise<void> {
   const ownerKey = readKey('OWNER') ?? fail('OWNER_PRIVATE_KEY required (the owner decides)');
-  const bKey = readKey('BROADCASTER') ?? fail('BROADCASTER_PRIVATE_KEY required (submits)');
+  const bk = (await broadcasterKeyFor(c, vault)) ?? fail('no BROADCASTER key in .env is a broadcaster of this vault');
+  const bKey = bk.key;
   const owner = getAddress(privateKeyToAccount(ownerKey).address);
-  const broadcaster = getAddress(privateKeyToAccount(bKey).address);
+  const broadcaster = bk.address;
   const vOwner = getAddress((await c.readContract({ address: vault, abi: basicAccountAbi, functionName: 'owner' })) as Address);
   if (vOwner !== owner) fail(`vault owner is ${vOwner}, not the OWNER key`);
 
@@ -136,7 +138,7 @@ async function main(): Promise<void> {
   const vault = ens.vault ?? fail(`${ens.name} does not resolve to a vault`);
 
   if (!deciding) {
-    const bi = process.argv.indexOf('--broadcaster');
+    const bi = Math.max(process.argv.indexOf('--broadcaster'), process.argv.indexOf('--reader'));
     const reader = bi >= 0 ? getAddress(process.argv[bi + 1] ?? '') : (walletAddress('BROADCASTER') ?? fail('set BROADCASTER_ADDRESS or pass --broadcaster 0x... (address only)'));
     return list(c, vault, reader);
   }

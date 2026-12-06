@@ -33,6 +33,7 @@ import {
   fail,
   fnOf,
   hasAction,
+  keysetArg,
   permBitmap,
   readSnapshot,
   roleOf,
@@ -47,8 +48,9 @@ const EXEC = TxAction.EXECUTE_META_REQUEST_AND_APPROVE;
 async function main(): Promise<void> {
   const vault = vaultArg();
   const owner = walletAddress('OWNER') ?? fail('OWNER_ADDRESS (or OWNER_PRIVATE_KEY) not set');
-  const broadcaster = walletAddress('BROADCASTER') ?? fail('BROADCASTER_ADDRESS (or key) not set');
-  const agent = walletAddress('AGENT') ?? fail('AGENT_ADDRESS (or key) not set');
+  const gen = keysetArg(); // M6: --keyset 2 checks vault-02 against BROADCASTER_2 / AGENT_2
+  const broadcaster = walletAddress('BROADCASTER', gen) ?? fail('BROADCASTER address (or key) not set for this keyset');
+  const agent = walletAddress('AGENT', gen) ?? fail('AGENT address (or key) not set for this keyset');
 
   const client = await sepoliaClient();
   const s = await readSnapshot(client, vault, broadcaster, [agent]);

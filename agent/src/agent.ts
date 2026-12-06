@@ -11,23 +11,30 @@
 //       the broadcaster files it as an on-chain review hold for the owner instead of executing it.
 
 import { readFileSync } from 'node:fs';
-import { formatUnits, getAddress, type Hex } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { formatUnits, type Hex } from 'viem';
 import { loadEnv } from './env.js';
 import { decide, type LlmDecision, type MarketSnapshot } from './llm.js';
 import { livePolicy, localCheck } from './policy.js';
 import { buildSwapParams, minOut, quoteWethToUsdc, slippageBps } from './swap.js';
 import { signSwapRequest, writeProposal } from './bloxchain.js';
-import { USDC, erc20Abi, readKey, sepoliaClient } from '../../scripts/lib/vault.js';
+import { USDC, agentKeyFor, erc20Abi, sepoliaClient } from '../../scripts/lib/vault.js';
+import { resolveGuard } from './ens.js';
 import { FEE_TIER } from '../../scripts/lib/policy.js';
 
 const PROBE = 100_000_000_000_000n; // 0.0001 WETH, for the market quote shown to the LLM
 
 async function main(): Promise<void> {
   loadEnv('agent');
-  const agentKey = readKey('AGENT') ?? (() => { throw new Error('AGENT_PRIVATE_KEY not set'); })();
-  const agent = getAddress(privateKeyToAccount(agentKey).address);
   const client = await sepoliaClient();
+  // M6: the vault comes from ENS; the agent signs with whichever of its keys (AGENT / AGENT_2) holds that vault's
+  // AGENT role. After the owner repoints guard.<name> to vault-02, this picks the fresh AGENT_2 key by itself.
+  const g = await resolveGuard(client);
+  if (!g.vault) throw new Error(`${g.name} has no vault address`);
+  const ak = await agentKeyFor(client, g.vault);
+  if (!ak) throw new Error(`no AGENT key in .env holds the AGENT role on ${g.vault} (retired vault, or keys not set up)`);
+  const agentKey = ak.key;
+  const agent = ak.address;
+  console.log(`key        AGENT${ak.gen === 2 ? '_2' : ''} ${agent} (holds the AGENT role on ${g.vault})`);
 
   // 1. ENS policy, fresh (fails closed if any record is missing).
   const p = await livePolicy(client, agent);
