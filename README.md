@@ -1,4 +1,5 @@
-# Osiris — a governed vault between an AI trading agent and the market
+# Osiris 
+" Every trade weighed against Ma'at; every compromised vault sealed like a tomb and reborn. "
 
 Osiris protects an autonomous AI trading agent's treasury on Ethereum Sepolia. It places a governed ParticleCS Bloxchain account between the bot and Uniswap, and publishes the agent's identity, active vault and policy through ENS. The agent can trade, but it never holds custody keys. When it is compromised, a human seals it off on-chain and a fresh vault takes over under the same ENS name.
 
@@ -13,21 +14,21 @@ Trading agents usually hold their own keys. One prompt injection or one compromi
 3. The agent can only request one call: Uniswap `SwapRouter02.exactInputSingle`. Bloxchain's GuardController rejects anything else on-chain.
 4. Proposals made right after untrusted input are tagged and routed to a review hold.
 5. A read-only assistant writes a forensic incident report.
-6. Retire: the owner revokes the agent's roles and clears the allowlist. Respawn: a new vault, a migration through the guard, ENS repointed, and the old name inscribed as RETIRED.
-
+6. Retire & Respawn: First, the owner revokes the agent's roles and swaps vault-01's allowlist from Uniswap to a single narrow migration path pointing only to the newly minted vault-02. Next, the owner approves the held Bloxchain migration transfer through the guard, clears vault-01's final allowlist entry so it is 100% sealed, inscribes vault-01.osiris.eth as RETIRED with the attacker's address, and repoints guard.osiris.eth to vault-02.
+7. 
 ENS publishes identity and policy; it does not enforce anything. Enforcement happens in Bloxchain on-chain. See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Theme mapping
-| Component | Egyptian term | Role |
-|---|---|---|
-| ENS pointer `guard.osiris.eth` | The Ba | Resolves the active vault; stays continuous through rotation |
-| ENS policy text records | The Law of Ma'at | Published boundaries the agent reads; enforced by Bloxchain, not ENS |
-| ENS forensic records on `vault-01.osiris.eth` | The Stele | Public RETIRED inscription with `flagged_recipient`, `incident_hash` |
-| Bloxchain BasicAccount (vault-01/02) | The Vessel (Khat) | Holds the treasury; the AI has no custody keys |
-| Bloxchain GuardController + EngineBlox | Anubis | Allows valid swaps, rejects others, holds tainted proposals |
-| Bloxchain RuntimeRBAC revocation | Sealing the Tomb | Revokes roles and clears the allowlist on vault-01 |
-| BasicFactory respawn + migration | Rebirth (Khepri) | Clean vault-02, funds moved through a human-approved migration |
-| Uniswap SwapRouter02 | The Marketplace | The only allowed venue, WETH → USDC |
+| Name | Component | Role |
+| :--- | :--- | :--- |
+| **The Ba** | ENS pointer (`guard.osiris.eth`) | Resolves the active vault address; stays continuous across vault rotations. |
+| **The Law of Ma'at** | ENS policy text records | Publishes trading limits (`max_trade`, `hourly_cap`, `allowed_router`) read fresh before every trade. |
+| **The Stele** | ENS forensic records (`vault-01.osiris.eth`) | Public `RETIRED` inscription recording `flagged_recipient` and `incident_hash` on-chain. |
+| **Khat (`The Vessel`)** | Bloxchain `BasicAccount` (`vault-01`, `vault-02`) | Holds the `WETH`/`USDC` treasury under human ownership; the AI holds zero custody keys. |
+| **Anubis** | Bloxchain `GuardController` + `EngineBlox` | Enforces target allowlists on-chain, rejects unauthorized calls, and holds tainted proposals for review. |
+| **Sealing the Tomb** | Bloxchain `RuntimeRBAC` revocation | Revokes agent execution roles and permanently locks `vault-01` once funds are migrated. |
+| **Khepri (`Rebirth`)** | Bloxchain `BasicFactory` + migration workflow | Mints a clean `vault-02` and transfers treasury funds through a narrow, human-approved path. |
+| **The Marketplace** | Uniswap `SwapRouter02` | Sole whitelisted trading venue on Sepolia for `WETH` → `USDC` swaps (`exactInputSingle`). |
 
 ## Architecture
 ```mermaid
@@ -46,9 +47,10 @@ graph TD
 More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
-Solidity + Foundry, TypeScript (Node 22.15+), `@bloxchain/sdk`, `@bloxchain/contracts`, viem, Uniswap v3 SwapRouter02, ENS on Sepolia, static dashboard (Vite). Versions are pinned in `package.json`.
+Solidity + Foundry, TypeScript (Node 22.15+), `@bloxchain/sdk`, `@bloxchain/contracts`, viem, Uniswap v3 SwapRouter02, ENS on Sepolia, static dashboard (Vite).
+Versions are pinned in `package.json`.
 
-## Prize qualification
+## To do
 **ParticleCS Bloxchain**
 - [ ] Latest `@bloxchain/contracts` + `@bloxchain/sdk`, official addresses ([docs/ADDRESSES.md](docs/ADDRESSES.md))
 - [ ] Governed account on Sepolia: vault-01 TODO(me)
