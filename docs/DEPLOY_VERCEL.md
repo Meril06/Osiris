@@ -22,7 +22,6 @@ git commit -m "evidence: demo recording attempts and incident report"
 git pull --no-rebase
 git push
 ```
-(Sridharan can run this commit if he prefers.)
 
 ### 2. Import the repo in Vercel
 1. Go to https://vercel.com, log in with GitHub.
