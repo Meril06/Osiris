@@ -3,7 +3,7 @@
 
 Osiris protects an autonomous AI trading agent's treasury on Ethereum Sepolia. It places a governed ParticleCS Bloxchain account between the bot and Uniswap, and publishes the agent's identity, active vault and policy through ENS. The agent can trade, but it never holds custody keys. When it is compromised, a human seals it off on-chain and a fresh vault takes over under the same ENS name.
 
-**Live demo:** TODO(me) · **Video:** TODO(me) · **ENS:** `guard.osiris.eth` (Sepolia) TODO(me): confirm name
+**Live demo:** TODO(me) ·**ENS:** `guard.osiris.eth` 
 
 ## Problem
 Trading agents usually hold their own keys. One prompt injection or one compromised server and the agent can send funds anywhere, and a kill switch on the same server is only as safe as that server.
